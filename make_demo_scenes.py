@@ -45,20 +45,25 @@ def sky_clear(w, h, rng):
     return np.clip(base, 0, 255).astype(np.uint8)
 
 
-def sky_overcast(w, h, rng):
-    """Gray gradient + blurred low-frequency noise (test_frame.png style)."""
+def sky_overcast(w, h, rng, amplitude=18, blur=9):
+    """Gray gradient + blurred low-frequency noise (test_frame.png style).
+
+    amplitude/blur tune how much cloud structure survives: smoother skies
+    avoid SAM-segmentable blobs under strict thresholds, but some texture is
+    needed under *lenient* thresholds, where SAM hallucinates junk segments
+    in featureless regions (see CLAUDE.md on segment-quality knobs)."""
     t = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
-    lum = 185 - 30 * t + (_noise(w, h, rng, 8) - 0.5) * 30
+    lum = 185 - 30 * t + (_noise(w, h, rng, 8) - 0.5) * amplitude
     arr = np.stack([lum + 2, lum + 3, lum + 8], axis=-1)
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
-    return np.asarray(img.filter(ImageFilter.GaussianBlur(6)))
+    return np.asarray(img.filter(ImageFilter.GaussianBlur(blur)))
 
 
-def apply_fog(arr, strength):
+def apply_fog(arr, strength, blur=4):
     """Blend frame toward fog gray and soften. strength in [0, 1]."""
     out = arr.astype(np.float32) * (1 - strength) + FOG_COLOR * strength
     img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
-    return np.asarray(img.filter(ImageFilter.GaussianBlur(2)))
+    return np.asarray(img.filter(ImageFilter.GaussianBlur(blur)))
 
 
 def load_manifest(renders_dir="renders"):
@@ -88,7 +93,9 @@ def composite_drone(bg_img, render_rgba, center, width_px, fog=0.0):
         arr[..., :3] = arr[..., :3] * (1 - fog) + FOG_COLOR * fog
         arr[..., 3] *= (1 - 0.35 * fog)      # fade silhouette into murk
     crop = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
-    crop = crop.filter(ImageFilter.GaussianBlur(0.6))
+    if nw >= 40:
+        # blur is proportionally destructive on small targets — skip it there
+        crop = crop.filter(ImageFilter.GaussianBlur(0.6))
     x, y = int(center[0] - nw / 2), int(center[1] - nh / 2)
     bg_img.paste(crop, (x, y), crop)
     return (x, y, nw, nh)
@@ -140,7 +147,7 @@ FOG_SLIDERS = dict(pred_iou=0.70, stability=0.85, strict=0.78, loose=0.48)
 # (yaw 15deg, pitch 15deg, roll 30deg steps).
 SCENES = [
     dict(name="clear_strict", sky="clear", fog=0.0, birds=0,
-         drones=[dict(pose=(45, -15, 0), width=90, center=(880, 240),
+         drones=[dict(pose=(0, -90, 30), width=110, center=(880, 240),
                       expect="strict")],
          sliders=CLEAR_SLIDERS,
          caption="Clear sky, mid-size drone: strict match (green)."),
@@ -150,34 +157,38 @@ SCENES = [
          sliders=CLEAR_SLIDERS,
          caption="Clear sky, drone among birds: strict match, birds reject."),
     dict(name="overcast_birds", sky="overcast", fog=0.0, birds=4,
-         drones=[dict(pose=(45, -30, 30), width=70, center=(900, 220),
+         drones=[dict(pose=(45, -30, 30), width=85, center=(900, 220),
                       expect="strict")],
          sliders=CLEAR_SLIDERS,
          caption="Overcast, drone + birds: strict match, clean rejects."),
+    # sky_amp/sky_blur/fog_blur pin the iteration-tested texture level:
+    # under lenient SAM, this much cloud structure suppresses hallucinated
+    # junk segments that a flatter fog sky produces.
     dict(name="fog_loose", sky="overcast", fog=0.55, birds=0,
+         sky_amp=30, sky_blur=6, fog_blur=2,
          drones=[dict(pose=(45, -15, 0), width=70, center=(640, 280),
                       expect="loose")],
          sliders=FOG_SLIDERS,
          caption="Fog: score drops to the loose band — track & re-query "
                  "(lenient SAM thresholds pre-set)."),
     dict(name="tiny_target", sky="overcast", fog=0.0, birds=0,
-         drones=[dict(pose=(60, -15, 0), width=16, center=(700, 200),
+         drones=[dict(pose=(0, -90, 60), width=32, center=(700, 200),
                       expect="loose+")],
          sliders=FOG_SLIDERS,
-         caption="~16 px target at the practical range floor."),
+         caption="~32 px target near the practical range floor."),
     dict(name="birds_only", sky="overcast", fog=0.0, birds=5, drones=[],
          sliders=CLEAR_SLIDERS,
          caption="Birds only: everything rejects — no false alarm."),
     dict(name="two_drones", sky="clear", fog=0.0, birds=0,
          drones=[dict(pose=(0, -90, 0), width=85, center=(420, 200),
                       expect="strict"),
-                 dict(pose=(90, 0, 0), width=60, center=(950, 360),
+                 dict(pose=(135, -15, 30), width=65, center=(950, 360),
                       expect="loose+")],
          sliders=CLEAR_SLIDERS,
          caption="Two drones, different poses: the bank covers the "
                  "pose sphere."),
     dict(name="hard_pose", sky="clear", fog=0.0, birds=0,
-         drones=[dict(pose=(0, 0, 30), width=70, center=(800, 260),
+         drones=[dict(pose=(0, -15, 30), width=70, center=(800, 260),
                       expect="loose+")],
          sliders=CLEAR_SLIDERS,
          caption="Near-edge-on pose: weakest silhouette still flagged."),
@@ -193,8 +204,10 @@ def pick_background(spec, rng, backgrounds_dir=None):
             f = files[int(rng.integers(0, len(files)))]
             img = Image.open(os.path.join(backgrounds_dir, f)).convert("RGB")
             return np.asarray(img.resize((W, H), Image.LANCZOS))
-    fn = sky_clear if spec["sky"] == "clear" else sky_overcast
-    return fn(W, H, rng)
+    if spec["sky"] == "clear":
+        return sky_clear(W, H, rng)
+    return sky_overcast(W, H, rng, amplitude=spec.get("sky_amp", 18),
+                        blur=spec.get("sky_blur", 9))
 
 
 def build_scene(spec, manifest, rng, renders_dir="renders",
@@ -202,7 +215,7 @@ def build_scene(spec, manifest, rng, renders_dir="renders",
     """Build one scene. Returns (PIL image, drone bboxes in roster order)."""
     arr = pick_background(spec, rng, backgrounds_dir)
     if spec["fog"] > 0:
-        arr = apply_fog(arr, spec["fog"])
+        arr = apply_fog(arr, spec["fog"], blur=spec.get("fog_blur", 4))
     img = Image.fromarray(arr.copy())
     bboxes = []
     for d in spec["drones"]:
@@ -213,6 +226,104 @@ def build_scene(spec, manifest, rng, renders_dir="renders",
     if spec["birds"]:
         draw_birds(img, rng, spec["birds"], region=(100, 80, W - 100, 350))
     return img, bboxes
+
+
+MIN_AREA, MAX_FRAC, IOU_HIT = 40, 0.5, 0.30
+
+
+def verify_scenes(built, device=None):
+    """Run SAM + bank queries on every built scene; check expected bands.
+    Returns (failures: list[str], records: list[dict] for scenes.json).
+    Torch/SAM imported here so unit tests never load them."""
+    import torch
+    from segment_anything import (SamAutomaticMaskGenerator,
+                                  sam_model_registry)
+    import detect  # noqa: F401  (MPS float64 monkeypatch)
+    from hdc import Bank, normalize_mask
+
+    device = device or ("mps" if torch.backends.mps.is_available()
+                        else "cpu")
+    bank = Bank.load("bank.npz")
+    sam = sam_model_registry["vit_b"](
+        checkpoint="checkpoints/sam_vit_b_01ec64.pth")
+    sam.to(device)
+
+    failures, records = [], []
+    for spec, path, drone_bboxes in built:
+        sl = spec["sliders"]
+        gen = SamAutomaticMaskGenerator(
+            sam, points_per_side=32, pred_iou_thresh=sl["pred_iou"],
+            stability_score_thresh=sl["stability"], min_mask_region_area=0)
+        arr = np.asarray(Image.open(path).convert("RGB"))
+        masks = gen.generate(arr)
+
+        best = [None] * len(drone_bboxes)   # best score per roster drone
+        for m in masks:
+            if (m["area"] < MIN_AREA
+                    or m["area"] > MAX_FRAC * arr.shape[0] * arr.shape[1]):
+                continue
+            v = normalize_mask(m["segmentation"])
+            if v is None:
+                continue
+            score = float((bank.M @ bank.encoder.encode(v)[0]).max())
+            hit = None
+            sb = tuple(int(b) for b in m["bbox"])
+            for i, db in enumerate(drone_bboxes):
+                # full-drone match, or a SAM sub-segment of the drone
+                # (bbox mostly contained in the drone bbox)
+                ix = max(0, min(sb[0] + sb[2], db[0] + db[2])
+                         - max(sb[0], db[0]))
+                iy = max(0, min(sb[1] + sb[3], db[1] + db[3])
+                         - max(sb[1], db[1]))
+                contained = ix * iy >= 0.8 * sb[2] * sb[3]
+                if bbox_iou(sb, db) >= IOU_HIT or contained:
+                    hit = i
+                    break
+            if hit is not None:
+                if best[hit] is None or score > best[hit]:
+                    best[hit] = score
+            elif band(score, sl["strict"], sl["loose"]) != "reject":
+                failures.append(
+                    f"{spec['name']}: distractor segment {m['bbox']} "
+                    f"scored {score:.3f} "
+                    f"({band(score, sl['strict'], sl['loose'])})")
+
+        scores = []
+        for i, d in enumerate(spec["drones"]):
+            if best[i] is None:
+                failures.append(f"{spec['name']}: drone {i} "
+                                f"({d['pose']}) not segmented")
+                continue
+            b = band(best[i], sl["strict"], sl["loose"])
+            ok = (b == d["expect"] if d["expect"] in ("strict", "loose")
+                  else b in ("strict", "loose"))
+            if not ok:
+                failures.append(
+                    f"{spec['name']}: drone {i} expected {d['expect']}, "
+                    f"got {b} (score {best[i]:.3f})")
+            scores.append(round(best[i], 3))
+        records.append(dict(name=spec["name"],
+                            file=spec["name"] + ".png",
+                            caption=spec["caption"], sliders=sl,
+                            expects=[d["expect"] for d in spec["drones"]],
+                            verified_scores=scores))
+        print(f"verified {spec['name']}: scores {scores}")
+    return failures, records
+
+
+def write_scenes_json(out_dir, records, only=None):
+    """Write/merge scenes.json. With --only, update just that entry so a
+    single-scene rerun never drops the other verified scenes."""
+    path = os.path.join(out_dir, "scenes.json")
+    existing = []
+    if only and os.path.exists(path):
+        with open(path) as f:
+            existing = [r for r in json.load(f) if r["name"] != only]
+    merged = existing + records
+    order = {s["name"]: i for i, s in enumerate(SCENES)}
+    merged.sort(key=lambda r: order.get(r["name"], 99))
+    with open(path, "w") as f:
+        json.dump(merged, f, indent=1)
 
 
 def main():

@@ -1,5 +1,7 @@
 import numpy as np
-from make_demo_scenes import sky_clear, sky_overcast, apply_fog
+from PIL import Image
+from make_demo_scenes import (sky_clear, sky_overcast, apply_fog,
+                              load_manifest, composite_drone, draw_birds)
 
 
 def test_sky_clear_shape_dtype_deterministic():
@@ -25,3 +27,33 @@ def test_apply_fog_pulls_toward_gray():
     assert fogged.mean() > 100          # blacks lifted
     full = apply_fog(dark, 1.0)
     assert abs(float(full.mean()) - 207) < 6   # ~fog color
+
+
+def test_load_manifest_keys_are_int_pose_tuples():
+    m = load_manifest("renders")
+    assert len(m) == 3744
+    assert m[(0, -90, 0)] == "y000_p-090_r000.png"
+
+
+def test_composite_drone_pastes_at_requested_width():
+    bg = Image.fromarray(sky_overcast(640, 360, np.random.default_rng(0)))
+    before = np.asarray(bg).copy()
+    render = Image.open("renders/y000_p-090_r000.png")
+    bbox = composite_drone(bg, render, center=(320, 180), width_px=80)
+    x, y, w, h = bbox
+    assert abs(w - 80) <= 2
+    assert 0 <= x and x + w <= 640 and 0 <= y and y + h <= 360
+    after = np.asarray(bg)
+    assert (before != after).any()           # pixels changed
+    assert (before[y:y + h, x:x + w] != after[y:y + h, x:x + w]).any()
+
+
+def test_draw_birds_marks_pixels_and_returns_boxes():
+    bg = Image.fromarray(sky_overcast(640, 360, np.random.default_rng(0)))
+    before = np.asarray(bg).copy()
+    boxes = draw_birds(bg, np.random.default_rng(3), n=4,
+                       region=(50, 50, 590, 200))
+    assert len(boxes) == 4
+    assert (np.asarray(bg) != before).any()
+    for x, y, w, h in boxes:
+        assert 0 <= x and 0 <= y and w > 0 and h > 0

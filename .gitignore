@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+renders/
+renders.zip
+checkpoints/
+bank.npz
+calibration/features.npz
+iranian-shahed-136-military-drone/
+test_*.png
+test_results.json

@@ -17,7 +17,10 @@ Early implementation stage. Contents:
 - `build_bank.py` — encodes all renders into `bank.npz` (fine-grained, one memory per view) + self-retrieval check
 - `bank.npz` — production bank: 3,744 × 10,240 fp16
 - `detect.py` — runtime path: SAM (ViT-B, `checkpoints/sam_vit_b_01ec64.pth`) segments a frame, every segment is queried against the bank, output is annotated image + JSON. Includes an MPS float64 monkeypatch for SAM's coordinate transform — keep it (app.py imports detect to get it).
-- `app.py` — Gradio UI (`uv run python app.py` → http://127.0.0.1:7860): image upload, sliders for SAM quality + HDC thresholds, annotated image + candidate table. Models load once at startup.
+- `app.py` — Gradio UI (`uv run python app.py` → http://127.0.0.1:7860): image upload, sliders for SAM quality + HDC thresholds, annotated image + candidate table. Models load once at startup. Includes a click-to-load gallery of the pre-verified demo scenes (each example also presets the sliders to that scene's recommended values); gallery is omitted gracefully if `demo_scenes/` is absent.
+- `make_demo_scenes.py` — composites renders onto procedural skies (+ procedural bird distractors), then verifies every scene through the real SAM→HDC path and exits non-zero on any miss; writes `demo_scenes/` (PNGs + `scenes.json` with captions, recommended sliders, verified scores). Per-scene `sky_amp`/`sky_blur`/`fog_blur` exist because lenient SAM hallucinates junk segments in *featureless* sky — fog scenes need some cloud texture, strict-threshold scenes want smoother skies.
+- `demo_scenes/` — 8 pre-verified gallery scenes (strict/loose/reject stories) used by app.py
+- `tests/` — pytest unit tests for the scene-generator helpers (no SAM/torch import)
 
 ## Calibrated design decisions (empirical — see calibration/)
 
@@ -47,6 +50,9 @@ uv run python build_bank.py    # encode renders -> bank.npz + self-check
 # runtime detection (SAM -> HDC), annotated output + JSON
 uv run python detect.py --image frame.png --out annotated.png \
   [--json results.json] [--pred-iou 0.88 --stability 0.92] [--device mps|cpu]
+
+uv run python make_demo_scenes.py [--only NAME] [--backgrounds DIR]  # rebuild + verify demo scenes
+uv run python -m pytest            # unit tests (scene-generator helpers)
 ```
 
 Any implementation work should follow the architecture in the writeup, summarized below. Read the writeup itself before making design decisions; this summary is a map, not a replacement.

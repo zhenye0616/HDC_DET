@@ -8,6 +8,9 @@ gray = REJECT. SAM segment-quality and the HDC thresholds are exposed as
 sliders (the environment-policy knobs).
 """
 
+import json
+import os
+
 import numpy as np
 import gradio as gr
 import torch
@@ -100,6 +103,20 @@ with gr.Blocks(title="HDC Drone Detection") as demo:
                                  label="min segment area (px)")
             show_rej = gr.Checkbox(False, label="show rejected segments")
             btn = gr.Button("Detect", variant="primary")
+            scenes_json = "demo_scenes/scenes.json"
+            if os.path.exists(scenes_json):
+                with open(scenes_json) as f:
+                    scenes = json.load(f)
+                gr.Examples(
+                    examples=[[os.path.join("demo_scenes", s["file"]),
+                               s["sliders"]["pred_iou"],
+                               s["sliders"]["stability"],
+                               s["sliders"]["strict"],
+                               s["sliders"]["loose"]]
+                              for s in scenes],
+                    inputs=[inp, pred_iou, stability, strict, loose],
+                    label="Demo scenes (pre-verified)",
+                    example_labels=[s["caption"] for s in scenes])
         with gr.Column(scale=2):
             out_img = gr.Image(label="Annotated")
             out_tbl = gr.Dataframe(

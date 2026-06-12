@@ -17,7 +17,9 @@ import argparse
 import csv
 import json
 import os
+import shutil
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -84,6 +86,8 @@ def composite_drone(bg_img, render_rgba, center, width_px, fog=0.0):
     render_rgba = render_rgba.convert("RGBA")
     rgba = np.asarray(render_rgba)
     ys, xs = np.nonzero(rgba[..., 3] > 8)
+    if len(ys) == 0:
+        raise ValueError("render has an empty alpha channel (no silhouette)")
     crop = render_rgba.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
     s = width_px / crop.width
     nw, nh = max(1, round(crop.width * s)), max(1, round(crop.height * s))
@@ -101,14 +105,21 @@ def composite_drone(bg_img, render_rgba, center, width_px, fog=0.0):
     return (x, y, nw, nh)
 
 
-def draw_birds(img, rng, n, region):
-    """Tiny dark gull arcs (test_frame.png style). region=(x0, y0, x1, y1).
-    Returns list of (x, y, w, h) boxes."""
+def draw_birds(img, rng, n, region, avoid=()):
+    """Tiny dark gull arcs (test_frame.png style). region=(x0, y0, x1, y1);
+    avoid = (x, y, w, h) keep-out boxes (e.g. drone bboxes) so re-seeding
+    can never paint a bird onto a drone. Returns list of (x, y, w, h)."""
     d = ImageDraw.Draw(img)
+    margin = 30
     boxes = []
     for _ in range(n):
-        cx = int(rng.integers(region[0], region[2]))
-        cy = int(rng.integers(region[1], region[3]))
+        for _attempt in range(50):
+            cx = int(rng.integers(region[0], region[2]))
+            cy = int(rng.integers(region[1], region[3]))
+            if all(not (ax - margin <= cx <= ax + aw + margin
+                        and ay - margin <= cy <= ay + ah + margin)
+                   for ax, ay, aw, ah in avoid):
+                break
         w = int(rng.integers(10, 18))
         h = max(3, w // 3)
         shade = 40 + int(rng.integers(0, 30))
@@ -198,6 +209,9 @@ SCENES = [
 def pick_background(spec, rng, backgrounds_dir=None):
     """Real photo if --backgrounds given and dir non-empty, else procedural."""
     if backgrounds_dir:
+        if not os.path.isdir(backgrounds_dir):
+            raise FileNotFoundError(
+                f"--backgrounds dir not found: {backgrounds_dir}")
         files = sorted(f for f in os.listdir(backgrounds_dir)
                        if f.lower().endswith((".png", ".jpg", ".jpeg")))
         if files:
@@ -224,7 +238,8 @@ def build_scene(spec, manifest, rng, renders_dir="renders",
         bboxes.append(composite_drone(img, render, d["center"], d["width"],
                                       fog=spec["fog"]))
     if spec["birds"]:
-        draw_birds(img, rng, spec["birds"], region=(100, 80, W - 100, 350))
+        draw_birds(img, rng, spec["birds"], region=(100, 80, W - 100, 350),
+                   avoid=bboxes)
     return img, bboxes
 
 
@@ -315,10 +330,14 @@ def write_scenes_json(out_dir, records, only=None):
     """Write/merge scenes.json. With --only, update just that entry so a
     single-scene rerun never drops the other verified scenes."""
     path = os.path.join(out_dir, "scenes.json")
+    valid = {s["name"] for s in SCENES}
     existing = []
     if only and os.path.exists(path):
         with open(path) as f:
-            existing = [r for r in json.load(f) if r["name"] != only]
+            # drop the rerun scene AND any entry no longer in the roster
+            # (a renamed scene must not leave a stale gallery entry behind)
+            existing = [r for r in json.load(f)
+                        if r["name"] != only and r["name"] in valid]
     merged = existing + records
     order = {s["name"]: i for i, s in enumerate(SCENES)}
     merged.sort(key=lambda r: order.get(r["name"], 99))
@@ -342,24 +361,32 @@ def main():
     if not scenes:
         sys.exit(f"no scene named {args.only!r}")
 
-    built = []
-    for spec in scenes:
-        # stable per-scene seed so regeneration is reproducible
-        rng = np.random.default_rng(args.seed
-                                    + sum(spec["name"].encode()) % 1000)
-        img, bboxes = build_scene(spec, manifest, rng,
-                                  backgrounds_dir=args.backgrounds)
-        path = os.path.join(args.out, spec["name"] + ".png")
-        img.save(path)
-        built.append((spec, path, bboxes))
-        print(f"built {path}")
+    # Build + verify in a temp dir; publish into --out only after ALL scenes
+    # pass, so a failed rerun can never clobber a previously verified scene
+    # (PNG round-trips losslessly, so verifying the staged file is
+    # equivalent to verifying the published one).
+    with tempfile.TemporaryDirectory() as tmp:
+        built = []
+        for spec in scenes:
+            # stable per-scene seed so regeneration is reproducible
+            rng = np.random.default_rng(args.seed
+                                        + sum(spec["name"].encode()) % 1000)
+            img, bboxes = build_scene(spec, manifest, rng,
+                                      backgrounds_dir=args.backgrounds)
+            path = os.path.join(tmp, spec["name"] + ".png")
+            img.save(path)
+            built.append((spec, path, bboxes))
+            print(f"built {spec['name']}")
 
-    failures, records = verify_scenes(built, args.device)
-    if failures:
-        print("\nVERIFICATION FAILED:")
-        for f in failures:
-            print("  " + f)
-        sys.exit(1)
+        failures, records = verify_scenes(built, args.device)
+        if failures:
+            print("\nVERIFICATION FAILED (nothing published):")
+            for f in failures:
+                print("  " + f)
+            sys.exit(1)
+
+        for spec, path, _ in built:
+            shutil.move(path, os.path.join(args.out, spec["name"] + ".png"))
 
     write_scenes_json(args.out, records, args.only)
     print(f"\nall {len(built)} scene(s) verified -> {args.out}/scenes.json")

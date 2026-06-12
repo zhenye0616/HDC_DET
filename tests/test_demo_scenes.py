@@ -1,7 +1,8 @@
 import numpy as np
 from PIL import Image
 from make_demo_scenes import (sky_clear, sky_overcast, apply_fog,
-                              load_manifest, composite_drone, draw_birds)
+                              load_manifest, composite_drone, draw_birds,
+                              band, bbox_iou)
 
 
 def test_sky_clear_shape_dtype_deterministic():
@@ -57,3 +58,17 @@ def test_draw_birds_marks_pixels_and_returns_boxes():
     assert (np.asarray(bg) != before).any()
     for x, y, w, h in boxes:
         assert 0 <= x and 0 <= y and w > 0 and h > 0
+
+
+def test_band_thresholds():
+    assert band(0.80, 0.78, 0.48) == "strict"
+    assert band(0.78, 0.78, 0.48) == "strict"     # inclusive, matches hdc.py
+    assert band(0.60, 0.78, 0.48) == "loose"
+    assert band(0.48, 0.78, 0.48) == "loose"
+    assert band(0.30, 0.78, 0.48) == "reject"
+
+
+def test_bbox_iou():
+    assert bbox_iou((0, 0, 10, 10), (0, 0, 10, 10)) == 1.0
+    assert bbox_iou((0, 0, 10, 10), (20, 20, 5, 5)) == 0.0
+    assert abs(bbox_iou((0, 0, 10, 10), (5, 0, 10, 10)) - 1 / 3) < 1e-9

@@ -110,3 +110,23 @@ def draw_birds(img, rng, n, region):
         d.arc([cx, cy - h, cx + w // 2, cy + h], 180, 360, fill=col, width=2)
         boxes.append((cx - w // 2, cy - h, w, 2 * h))
     return boxes
+
+
+def band(score, strict_thr, loose_thr):
+    """Score -> 'strict' | 'loose' | 'reject' (inclusive, as in hdc.Bank)."""
+    if score >= strict_thr:
+        return "strict"
+    if score >= loose_thr:
+        return "loose"
+    return "reject"
+
+
+def bbox_iou(a, b):
+    """IoU of two (x, y, w, h) boxes."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
+    iy = max(0, min(ay + ah, by + bh) - max(ay, by))
+    inter = ix * iy
+    union = aw * ah + bw * bh - inter
+    return inter / union if union > 0 else 0.0

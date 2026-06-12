@@ -130,3 +130,129 @@ def bbox_iou(a, b):
     inter = ix * iy
     union = aw * ah + bw * bh - inter
     return inter / union if union > 0 else 0.0
+
+
+CLEAR_SLIDERS = dict(pred_iou=0.88, stability=0.92, strict=0.78, loose=0.48)
+FOG_SLIDERS = dict(pred_iou=0.70, stability=0.85, strict=0.78, loose=0.48)
+
+# expect: "strict" = exactly strict band, "loose" = exactly loose band,
+# "loose+" = loose or strict. Poses must lie on the render grid
+# (yaw 15deg, pitch 15deg, roll 30deg steps).
+SCENES = [
+    dict(name="clear_strict", sky="clear", fog=0.0, birds=0,
+         drones=[dict(pose=(45, -15, 0), width=90, center=(880, 240),
+                      expect="strict")],
+         sliders=CLEAR_SLIDERS,
+         caption="Clear sky, mid-size drone: strict match (green)."),
+    dict(name="clear_birds", sky="clear", fog=0.0, birds=4,
+         drones=[dict(pose=(90, -15, 0), width=80, center=(950, 300),
+                      expect="strict")],
+         sliders=CLEAR_SLIDERS,
+         caption="Clear sky, drone among birds: strict match, birds reject."),
+    dict(name="overcast_birds", sky="overcast", fog=0.0, birds=4,
+         drones=[dict(pose=(45, -30, 30), width=70, center=(900, 220),
+                      expect="strict")],
+         sliders=CLEAR_SLIDERS,
+         caption="Overcast, drone + birds: strict match, clean rejects."),
+    dict(name="fog_loose", sky="overcast", fog=0.55, birds=0,
+         drones=[dict(pose=(45, -15, 0), width=70, center=(640, 280),
+                      expect="loose")],
+         sliders=FOG_SLIDERS,
+         caption="Fog: score drops to the loose band — track & re-query "
+                 "(lenient SAM thresholds pre-set)."),
+    dict(name="tiny_target", sky="overcast", fog=0.0, birds=0,
+         drones=[dict(pose=(60, -15, 0), width=16, center=(700, 200),
+                      expect="loose+")],
+         sliders=FOG_SLIDERS,
+         caption="~16 px target at the practical range floor."),
+    dict(name="birds_only", sky="overcast", fog=0.0, birds=5, drones=[],
+         sliders=CLEAR_SLIDERS,
+         caption="Birds only: everything rejects — no false alarm."),
+    dict(name="two_drones", sky="clear", fog=0.0, birds=0,
+         drones=[dict(pose=(0, -90, 0), width=85, center=(420, 200),
+                      expect="strict"),
+                 dict(pose=(90, 0, 0), width=60, center=(950, 360),
+                      expect="loose+")],
+         sliders=CLEAR_SLIDERS,
+         caption="Two drones, different poses: the bank covers the "
+                 "pose sphere."),
+    dict(name="hard_pose", sky="clear", fog=0.0, birds=0,
+         drones=[dict(pose=(0, 0, 30), width=70, center=(800, 260),
+                      expect="loose+")],
+         sliders=CLEAR_SLIDERS,
+         caption="Near-edge-on pose: weakest silhouette still flagged."),
+]
+
+
+def pick_background(spec, rng, backgrounds_dir=None):
+    """Real photo if --backgrounds given and dir non-empty, else procedural."""
+    if backgrounds_dir:
+        files = sorted(f for f in os.listdir(backgrounds_dir)
+                       if f.lower().endswith((".png", ".jpg", ".jpeg")))
+        if files:
+            f = files[int(rng.integers(0, len(files)))]
+            img = Image.open(os.path.join(backgrounds_dir, f)).convert("RGB")
+            return np.asarray(img.resize((W, H), Image.LANCZOS))
+    fn = sky_clear if spec["sky"] == "clear" else sky_overcast
+    return fn(W, H, rng)
+
+
+def build_scene(spec, manifest, rng, renders_dir="renders",
+                backgrounds_dir=None):
+    """Build one scene. Returns (PIL image, drone bboxes in roster order)."""
+    arr = pick_background(spec, rng, backgrounds_dir)
+    if spec["fog"] > 0:
+        arr = apply_fog(arr, spec["fog"])
+    img = Image.fromarray(arr.copy())
+    bboxes = []
+    for d in spec["drones"]:
+        fname = manifest[tuple(d["pose"])]
+        render = Image.open(os.path.join(renders_dir, fname))
+        bboxes.append(composite_drone(img, render, d["center"], d["width"],
+                                      fog=spec["fog"]))
+    if spec["birds"]:
+        draw_birds(img, rng, spec["birds"], region=(100, 80, W - 100, 350))
+    return img, bboxes
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="demo_scenes")
+    ap.add_argument("--only", default=None, help="build/verify one scene")
+    ap.add_argument("--backgrounds", default=None,
+                    help="optional dir of real background photos")
+    ap.add_argument("--device", default=None)
+    ap.add_argument("--seed", type=int, default=11)
+    args = ap.parse_args()
+
+    os.makedirs(args.out, exist_ok=True)
+    manifest = load_manifest()
+    scenes = [s for s in SCENES if args.only in (None, s["name"])]
+    if not scenes:
+        sys.exit(f"no scene named {args.only!r}")
+
+    built = []
+    for spec in scenes:
+        # stable per-scene seed so regeneration is reproducible
+        rng = np.random.default_rng(args.seed
+                                    + sum(spec["name"].encode()) % 1000)
+        img, bboxes = build_scene(spec, manifest, rng,
+                                  backgrounds_dir=args.backgrounds)
+        path = os.path.join(args.out, spec["name"] + ".png")
+        img.save(path)
+        built.append((spec, path, bboxes))
+        print(f"built {path}")
+
+    failures, records = verify_scenes(built, args.device)
+    if failures:
+        print("\nVERIFICATION FAILED:")
+        for f in failures:
+            print("  " + f)
+        sys.exit(1)
+
+    write_scenes_json(args.out, records, args.only)
+    print(f"\nall {len(built)} scene(s) verified -> {args.out}/scenes.json")
+
+
+if __name__ == "__main__":
+    main()

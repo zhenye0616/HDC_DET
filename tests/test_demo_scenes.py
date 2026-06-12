@@ -72,3 +72,17 @@ def test_bbox_iou():
     assert bbox_iou((0, 0, 10, 10), (0, 0, 10, 10)) == 1.0
     assert bbox_iou((0, 0, 10, 10), (20, 20, 5, 5)) == 0.0
     assert abs(bbox_iou((0, 0, 10, 10), (5, 0, 10, 10)) - 1 / 3) < 1e-9
+
+
+def test_scene_roster_sane():
+    from make_demo_scenes import SCENES
+    names = [s["name"] for s in SCENES]
+    assert len(names) == len(set(names)) == 8
+    for s in SCENES:
+        assert s["sky"] in ("clear", "overcast")
+        assert 0.0 <= s["fog"] <= 1.0
+        for d in s["drones"]:
+            assert d["expect"] in ("strict", "loose", "loose+")
+            assert len(d["pose"]) == 3
+        sl = s["sliders"]
+        assert set(sl) == {"pred_iou", "stability", "strict", "loose"}

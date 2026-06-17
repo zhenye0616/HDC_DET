@@ -69,16 +69,28 @@ class Bank:
         self.poses = poses           # (n_mem, 3) yaw/pitch/roll deg
         self.encoder = encoder
 
-    def query(self, mask):
-        """Binary mask -> (score, verdict, best_pose). Verdict per the
-        strict/loose table; None for an empty mask."""
+    def _score_and_index(self, mask):
+        """Binary mask -> (best_score, best_index) or None for empty mask.
+        Single definition of the raw similarity score + its argmax."""
         v = normalize_mask(mask)
         if v is None:
             return None
-        h = self.encoder.encode(v)[0]
-        sims = self.M @ h
+        sims = self.M @ self.encoder.encode(v)[0]
         i = int(np.argmax(sims))
-        score = float(sims[i])
+        return float(sims[i]), i
+
+    def score(self, mask):
+        """Raw best similarity score (no thresholds). None for empty mask."""
+        r = self._score_and_index(mask)
+        return None if r is None else r[0]
+
+    def query(self, mask):
+        """Binary mask -> (score, verdict, best_pose). Verdict per the
+        strict/loose table; None for an empty mask."""
+        r = self._score_and_index(mask)
+        if r is None:
+            return None
+        score, i = r
         if score >= STRICT_THRESHOLD:
             verdict = "MATCH_STRICT"        # high confidence: airframe
         elif score >= LOOSE_THRESHOLD:

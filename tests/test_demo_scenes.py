@@ -70,6 +70,27 @@ def test_draw_birds_marks_pixels_and_returns_boxes():
         assert 0 <= x and 0 <= y and w > 0 and h > 0
 
 
+def test_build_scene_returns_three_tuple_birds_only():
+    from make_demo_scenes import build_scene
+    spec = {"name": "t", "sky": "clear", "fog": 0.0, "birds": 2, "drones": []}
+    img, drone_bboxes, bird_bboxes = build_scene(
+        spec, {}, np.random.default_rng(11))
+    assert drone_bboxes == []
+    assert len(bird_bboxes) == 2
+    assert all(len(b) == 4 for b in bird_bboxes)
+
+
+@needs_renders
+def test_build_scene_returns_drone_and_bird_bboxes():
+    from make_demo_scenes import build_scene, load_manifest
+    spec = next(s for s in SCENES if s["name"] == "clear_birds")
+    img, drone_bboxes, bird_bboxes = build_scene(
+        spec, load_manifest(), np.random.default_rng(11))
+    assert len(drone_bboxes) == len(spec["drones"])
+    assert len(bird_bboxes) == spec["birds"]
+    assert all(len(b) == 4 for b in bird_bboxes)
+
+
 def test_band_thresholds():
     assert band(0.80, 0.78, 0.48) == "strict"
     assert band(0.78, 0.78, 0.48) == "strict"     # inclusive, matches hdc.py

@@ -24,6 +24,8 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from evalcore import bbox_iou, score_segments, MIN_AREA, MAX_FRAC, IOU_HIT
+
 W, H = 1280, 720
 FOG_COLOR = np.float32([205, 206, 210])
 
@@ -139,17 +141,6 @@ def band(score, strict_thr, loose_thr):
     return "reject"
 
 
-def bbox_iou(a, b):
-    """IoU of two (x, y, w, h) boxes."""
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
-    iy = max(0, min(ay + ah, by + bh) - max(ay, by))
-    inter = ix * iy
-    union = aw * ah + bw * bh - inter
-    return inter / union if union > 0 else 0.0
-
-
 CLEAR_SLIDERS = dict(pred_iou=0.88, stability=0.92, strict=0.78, loose=0.48)
 FOG_SLIDERS = dict(pred_iou=0.70, stability=0.85, strict=0.78, loose=0.48)
 
@@ -226,7 +217,7 @@ def pick_background(spec, rng, backgrounds_dir=None):
 
 def build_scene(spec, manifest, rng, renders_dir="renders",
                 backgrounds_dir=None):
-    """Build one scene. Returns (PIL image, drone bboxes in roster order)."""
+    """Build one scene. Returns (PIL image, drone bboxes, bird bboxes)."""
     arr = pick_background(spec, rng, backgrounds_dir)
     if spec["fog"] > 0:
         arr = apply_fog(arr, spec["fog"], blur=spec.get("fog_blur", 4))
@@ -237,13 +228,11 @@ def build_scene(spec, manifest, rng, renders_dir="renders",
         render = Image.open(os.path.join(renders_dir, fname))
         bboxes.append(composite_drone(img, render, d["center"], d["width"],
                                       fog=spec["fog"]))
+    bird_bboxes = []
     if spec["birds"]:
-        draw_birds(img, rng, spec["birds"], region=(100, 80, W - 100, 350),
-                   avoid=bboxes)
-    return img, bboxes
-
-
-MIN_AREA, MAX_FRAC, IOU_HIT = 40, 0.5, 0.30
+        bird_bboxes = draw_birds(img, rng, spec["birds"],
+                                 region=(100, 80, W - 100, 350), avoid=bboxes)
+    return img, bboxes, bird_bboxes
 
 
 def verify_scenes(built, device=None):
@@ -254,7 +243,7 @@ def verify_scenes(built, device=None):
     from segment_anything import (SamAutomaticMaskGenerator,
                                   sam_model_registry)
     import detect  # noqa: F401  (MPS float64 monkeypatch)
-    from hdc import Bank, normalize_mask
+    from hdc import Bank
 
     device = device or ("mps" if torch.backends.mps.is_available()
                         else "cpu")
@@ -271,37 +260,25 @@ def verify_scenes(built, device=None):
             stability_score_thresh=sl["stability"], min_mask_region_area=0)
         arr = np.asarray(Image.open(path).convert("RGB"))
         masks = gen.generate(arr)
+        frame_area = arr.shape[0] * arr.shape[1]
 
-        best = [None] * len(drone_bboxes)   # best score per roster drone
-        for m in masks:
-            if (m["area"] < MIN_AREA
-                    or m["area"] > MAX_FRAC * arr.shape[0] * arr.shape[1]):
-                continue
-            v = normalize_mask(m["segmentation"])
-            if v is None:
-                continue
-            score = float((bank.M @ bank.encoder.encode(v)[0]).max())
-            hit = None
-            sb = tuple(int(b) for b in m["bbox"])
-            for i, db in enumerate(drone_bboxes):
-                # full-drone match, or a SAM sub-segment of the drone
-                # (bbox mostly contained in the drone bbox)
-                ix = max(0, min(sb[0] + sb[2], db[0] + db[2])
-                         - max(sb[0], db[0]))
-                iy = max(0, min(sb[1] + sb[3], db[1] + db[3])
-                         - max(sb[1], db[1]))
-                contained = ix * iy >= 0.8 * sb[2] * sb[3]
-                if bbox_iou(sb, db) >= IOU_HIT or contained:
-                    hit = i
-                    break
-            if hit is not None:
-                if best[hit] is None or score > best[hit]:
-                    best[hit] = score
-            elif band(score, sl["strict"], sl["loose"]) != "reject":
+        regions = [{"bbox": db, "label": "target"} for db in drone_bboxes]
+        segments = [{"mask": m["segmentation"],
+                     "bbox": tuple(int(b) for b in m["bbox"]),
+                     "area": int(m["area"])} for m in masks]
+        scored = score_segments(segments, regions, bank.score, frame_area)
+
+        best = [None] * len(drone_bboxes)
+        for s in scored:
+            if s["assigned"] == "target":
+                i = s["region_idx"]
+                if best[i] is None or s["score"] > best[i]:
+                    best[i] = s["score"]
+            elif band(s["score"], sl["strict"], sl["loose"]) != "reject":
                 failures.append(
-                    f"{spec['name']}: distractor segment {m['bbox']} "
-                    f"scored {score:.3f} "
-                    f"({band(score, sl['strict'], sl['loose'])})")
+                    f"{spec['name']}: distractor segment {list(s['bbox'])} "
+                    f"scored {s['score']:.3f} "
+                    f"({band(s['score'], sl['strict'], sl['loose'])})")
 
         scores = []
         for i, d in enumerate(spec["drones"]):
@@ -371,7 +348,7 @@ def main():
             # stable per-scene seed so regeneration is reproducible
             rng = np.random.default_rng(args.seed
                                         + sum(spec["name"].encode()) % 1000)
-            img, bboxes = build_scene(spec, manifest, rng,
+            img, bboxes, _bird_bboxes = build_scene(spec, manifest, rng,
                                       backgrounds_dir=args.backgrounds)
             path = os.path.join(tmp, spec["name"] + ".png")
             img.save(path)

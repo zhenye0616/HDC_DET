@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 from segment_anything import SamAutomaticMaskGenerator, sam_model_registry
 
 import detect  # noqa: F401  (applies the SAM-on-MPS float64 monkeypatch)
-from hdc import Bank, normalize_mask
+from hdc import Bank
 
 DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 COLORS = {"MATCH_STRICT": (0, 200, 0), "MATCH_LOOSE": (255, 140, 0),
@@ -47,10 +47,9 @@ def run(image, pred_iou, stability, strict_thr, loose_thr, min_area,
     for m in masks:
         if m["area"] < min_area or m["area"] > 0.5 * frame_area:
             continue
-        v = normalize_mask(m["segmentation"])
-        if v is None:
+        score = BANK.score(m["segmentation"])
+        if score is None:
             continue
-        score = float((BANK.M @ BANK.encoder.encode(v)[0]).max())
         if score >= strict_thr:
             verdict = "MATCH_STRICT"
         elif score >= loose_thr:

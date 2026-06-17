@@ -1,8 +1,19 @@
 # North-Star Architecture — Vision (design-level, no code)
 
-**Date:** 2026-06-15
+**Date:** 2026-06-15 (§1 runtime revised 2026-06-17)
 **Status:** Approved (brainstorming session)
 **Artifacts:** `pipeline_northstar.png` (this vision) · `pipeline_diagram.png` (current system, for side-by-side)
+
+> **2026-06-17 revision.** §1 was reconciled with an updated runtime diagram
+> ("Segmentation-Driven HDC Drone Detection Pipeline", dual-path runtime). The
+> diagram added a **dual front end** — a *spatial path* (SAM directly, when the
+> target is large enough in-frame) and a *temporal path* (HDC event detection →
+> super-resolution on the ROI → SAM, when the target is far/small/noisy) — and
+> did not draw the tracker. The diagram and this spec were judged to **compose,
+> not conflict**: the dual front end *localizes and feeds SAM*, while the
+> track-centric fusion below stays as the *post-bank-query* spine. Both are kept.
+> The `pipeline_northstar.png` artifact should be regenerated to show the dual
+> front end feeding into the track-centric spine.
 
 ## Purpose
 
@@ -19,12 +30,14 @@ temporal, confirmation, and multi-airframe — not hedged with a second detector
 
 ## Scope
 
-Three expansions on top of today's pipeline, plus one cross-cutting gate:
+Four expansions on top of today's pipeline, plus one cross-cutting gate:
 
 1. **Multi-airframe bank** (offline side)
-2. **Tracker + temporal fusion** (runtime)
-3. **Stage 3 structural alignment** (runtime confirmation tail)
-4. **Validation gate** (cross-cutting rail — see §3; added during design)
+2. **Tracker + temporal fusion** (runtime, post-bank-query spine)
+3. **Dual front end** (runtime input stage): spatial path + temporal path
+   (HDC event detection → super-resolution → SAM) — see §1
+4. **Stage 3 structural alignment** (runtime confirmation tail)
+5. **Validation gate** (cross-cutting rail — see §3; added during design)
 
 Out of scope: a parallel conventional detector; any multi-bank / kernel-variant
 fidelity scheme (rejected by calibration — strict/loose thresholds remain the
@@ -39,17 +52,47 @@ same recommendations; its refinements are folded in below and attributed.
 ### §1 Runtime spine: track-centric loop
 
 The runtime reorganizes from a per-frame classifier into a **tracking
-pipeline**:
+pipeline** with a **dual front end** feeding it:
 
 ```
-full-frame SAM (every Nth frame, DISCOVERY ANCHOR)
-  → unified bank query → (score, airframe, pose, top1–top2 margin)
-  → track manager (associate hit / spawn TENTATIVE)
-  → temporal fusion (accumulate per-track evidence)
-  → promote TENTATIVE → CONFIRMED
-  → Stage 3 alignment (once, on confirmation)
-  → track-level verdicts + operator overlay
+Video stream
+ ├─ SPATIAL PATH  (target large enough in-frame) ─────────────→ SAM ─┐
+ └─ TEMPORAL PATH (target far / small / noisy):                      │
+      HDC event detection (temporal) → super-resolution (ROI) → SAM ─┤
+                                                                      ▼
+                                normalize → RFF encode → unified bank query
+                                  → (score, airframe, pose, top1–top2 margin)
+                                                                      ▼
+                                track manager (associate hit / spawn TENTATIVE)
+                                  → temporal fusion (accumulate per-track evidence)
+                                  → promote TENTATIVE → CONFIRMED
+                                  → Stage 3 alignment (once, on confirmation)
+                                  → track-level verdicts + operator overlay
 ```
+
+**Dual front end (from the 2026-06-17 diagram).** Two ways to reach SAM,
+selected by how resolvable the target is in-frame:
+
+- **Spatial path** — when the target spans enough pixels, SAM segments the
+  frame directly. This is today's path, unchanged.
+- **Temporal path** — when the target is far, small, or noisy, an **HDC event
+  detection** stage uses temporal cues to *localize* a candidate ROI, a
+  **super-resolution** stage upsamples that ROI, and only then does SAM
+  segment it. The goal is to recover a clean enough silhouette for the
+  *unchanged* encoder/bank to score — it attacks segmentation quality at the
+  input, not the matching engine.
+
+  ⚠️ **Super-resolution shape-leak guardrail.** Matching is shape-only; SR
+  *synthesizes* pixels. An SR model that hallucinates edges could fabricate
+  silhouette structure the sensor never saw, corrupting the one thing the bank
+  matches on. Any SR stage must be constrained (edge-/silhouette-preserving,
+  conservative upsampling) and validated through the §3 gate to confirm it
+  raises true-target scores without inflating distractor scores. Until then SR
+  is a *candidate* localizer, not a trusted one.
+
+The dual front end and the track-centric spine **compose**: the front end's job
+ends at "hand SAM a segmentable target"; everything from the bank query down is
+the tracking spine below.
 
 **Why track-centric over the alternatives:**
 
@@ -143,7 +186,12 @@ becomes a second bottleneck.
 3. **Tracker + temporal fusion** — the largest new subsystem; the runtime
    re-architecture. Build only after (1) confirms the per-frame scores are
    trustworthy on real data.
-4. **Stage 3 alignment** — last; depends on confirmed tracks existing.
+4. **Dual front end** — the spatial path already exists; the *temporal path*
+   (event detection + super-resolution) is additive. Sequence it after the
+   tracker (it improves recall on hard targets that the tracker then fuses).
+   **Super-resolution must clear the §3 gate** — proven not to inflate
+   distractor scores — before it is trusted (see the shape-leak guardrail).
+5. **Stage 3 alignment** — last; depends on confirmed tracks existing.
 
 Each step is its own spec → plan → build.
 

@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#0A0D12;font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:rgba(146,165,189,.18);border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes dash{to{stroke-dashoffset:-16}}
+  @keyframes scan{0%{transform:translateY(-100%)}100%{transform:translateY(2400%)}}
+</style>
+</helmet>
+
+<div data-screen-label="Drone Detection Console" style="position:fixed;inset:0;display:flex;flex-direction:column;background:#0A0D12;color:#E7EDF4;font-family:'IBM Plex Sans',sans-serif;overflow:hidden">
+
+  <!-- ============ HEADER ============ -->
+  <header style="height:56px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;border-bottom:1px solid rgba(146,165,189,.13);background:linear-gradient(180deg,#0E131B,#0B0F16)">
+    <div style="display:flex;align-items:center;gap:11px">
+      <div style="width:30px;height:30px;border:1.5px solid #59C7DB;border-radius:3px;display:flex;align-items:center;justify-content:center;position:relative">
+        <div style="width:13px;height:13px;border:1.5px solid #59C7DB;border-radius:50%"></div>
+        <div style="position:absolute;width:3px;height:3px;background:#59C7DB;border-radius:50%"></div>
+      </div>
+      <div>
+        <div style="font-size:13.5px;font-weight:600;letter-spacing:.04em">SILHOUETTE<span style="color:#59C7DB">·</span>MATCH</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.18em;color:#5C6878;text-transform:uppercase">Shape-based UAV detector</div>
+      </div>
+    </div>
+
+    <div style="display:flex;background:#0B0F16;border:1px solid rgba(146,165,189,.16);border-radius:5px;padding:3px">
+      <button onClick="{{ goPipeline }}" style="{{ tabPipelineStyle }}">PIPELINE</button>
+      <button onClick="{{ goBank }}" style="{{ tabBankStyle }}">MEMORY BANK</button>
+    </div>
+
+    <div style="flex:1"></div>
+
+    <div style="display:flex;align-items:center;gap:18px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">
+      <div style="display:flex;align-items:center;gap:7px" title="HDC memory bank">
+        <span style="color:#5C6878;letter-spacing:.1em">BANK</span>
+        <span style="color:#C7D2DE">{{ bankViewsStr }} views</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:7px">
+        <span style="color:#5C6878;letter-spacing:.1em">DEVICE</span>
+        <span style="color:#C7D2DE">{{ deviceStr }}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 11px;border:1px solid {{ statusBorder }};border-radius:20px;background:{{ statusBg }}">
+        <span style="width:7px;height:7px;border-radius:50%;background:{{ statusColor }};box-shadow:0 0 7px {{ statusColor }};animation:{{ statusPulse }}"></span>
+        <span style="color:{{ statusColor }};font-weight:600;letter-spacing:.08em">{{ statusLabel }}</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ PIPELINE MODE ============ -->
+  <sc-if value="{{ isPipeline }}" hint-placeholder-val="{{ true }}">
+  <div style="flex:1;display:flex;min-height:0">
+
+    <!-- LEFT RAIL: the four stages -->
+    <aside style="width:312px;flex:none;border-right:1px solid rgba(146,165,189,.13);background:#0C1118;overflow-y:auto;display:flex;flex-direction:column">
+      <div style="padding:14px 16px 10px;border-bottom:1px solid rgba(146,165,189,.1)">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Pipeline — per frame</div>
+        <div style="font-size:11.5px;color:#93A1B3;margin-top:4px;line-height:1.5">Each stage adds one layer. Toggle any layer over the frame.</div>
+      </div>
+
+      <sc-for list="{{ stages }}" as="st" hint-placeholder-count="4">
+        <div style="padding:13px 16px;border-bottom:1px solid rgba(146,165,189,.08);position:relative">
+          <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:{{ st.color }}"></div>
+          <div style="display:flex;align-items:center;gap:9px">
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:{{ st.color }};font-weight:600">{{ st.num }}</span>
+            <span style="font-size:12.5px;font-weight:600;letter-spacing:.02em;flex:1">{{ st.name }}</span>
+            <button onClick="{{ st.onToggle }}" title="toggle layer" style="{{ st.toggleStyle }}">
+              <span style="width:6px;height:6px;border-radius:50%;background:{{ st.dotColor }}"></span>{{ st.toggleLabel }}
+            </button>
+          </div>
+          <div style="font-size:11px;color:#7E8B9C;line-height:1.5;margin:7px 0 9px;padding-left:19px">{{ st.desc }}</div>
+          <div style="display:flex;gap:8px;padding-left:19px">
+            <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:4px;padding:6px 9px">
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">{{ st.metaLabel }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:{{ st.color }};margin-top:1px">{{ st.metaValue }}</div>
+            </div>
+            <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:4px;padding:6px 9px">
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">{{ st.meta2Label }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:#C7D2DE;margin-top:1px">{{ st.meta2Value }}</div>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+
+      <div style="margin-top:auto;padding:13px 16px;border-top:1px solid rgba(146,165,189,.1)">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.13em;color:#5C6878;text-transform:uppercase;margin-bottom:8px">Verdict key</div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;align-items:center;gap:9px;font-size:11px"><span style="width:11px;height:11px;border-radius:2px;background:#35D07F"></span><span style="color:#C7D2DE;font-weight:500">STRICT</span><span style="color:#7E8B9C">≥ 0.78 · airframe of interest</span></div>
+          <div style="display:flex;align-items:center;gap:9px;font-size:11px"><span style="width:11px;height:11px;border-radius:2px;background:#F2A93C"></span><span style="color:#C7D2DE;font-weight:500">LOOSE</span><span style="color:#7E8B9C">≥ 0.48 · drone-like, re-query</span></div>
+          <div style="display:flex;align-items:center;gap:9px;font-size:11px"><span style="width:11px;height:11px;border-radius:2px;background:#6E7A8A"></span><span style="color:#C7D2DE;font-weight:500">REJECT</span><span style="color:#7E8B9C">below loose · no alarm</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: viewport + transport -->
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column;background:#0A0D12">
+      <div style="flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(120% 120% at 50% 0%,#0E1420,#090C11)">
+        <div style="position:relative;max-width:100%;max-height:100%;aspect-ratio:16/9;width:100%;background:#05070A;border:1px solid rgba(146,165,189,.18);overflow:hidden">
+
+          <!-- frame image -->
+          <div style="position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;background-image:url('{{ frameImg }}');{{ frameImgFilter }}"></div>
+
+          <!-- live overlay -->
+          <sc-if value="{{ hasOverlay }}" hint-placeholder-val="{{ false }}">
+            <svg viewBox="{{ overlayViewBox }}" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+              <sc-if value="{{ layers.motion }}" hint-placeholder-val="{{ true }}">
+                <sc-for list="{{ ov.motion }}" as="m" hint-placeholder-count="0">
+                  <rect x="{{ m.x }}" y="{{ m.y }}" width="{{ m.w }}" height="{{ m.h }}" fill="none" stroke="#5BA8FF" stroke-width="2" stroke-dasharray="5 4"></rect>
+                </sc-for>
+              </sc-if>
+              <sc-if value="{{ layers.sam }}" hint-placeholder-val="{{ true }}">
+                <sc-for list="{{ ov.sam }}" as="s" hint-placeholder-count="0">
+                  <polygon points="{{ s.poly }}" fill="rgba(185,139,255,.13)" stroke="#B98BFF" stroke-width="1.5"></polygon>
+                </sc-for>
+              </sc-if>
+              <sc-if value="{{ layers.hdc }}" hint-placeholder-val="{{ true }}">
+                <sc-for list="{{ ov.hdc }}" as="h" hint-placeholder-count="0">
+                  <rect x="{{ h.x }}" y="{{ h.y }}" width="{{ h.w }}" height="{{ h.h }}" fill="none" stroke="{{ h.color }}" stroke-width="{{ h.sw }}"></rect>
+                </sc-for>
+              </sc-if>
+              <sc-if value="{{ layers.track }}" hint-placeholder-val="{{ true }}">
+                <sc-for list="{{ ov.tracks }}" as="t" hint-placeholder-count="0">
+                  <polyline points="{{ t.path }}" fill="none" stroke="{{ t.color }}" stroke-width="1.5" stroke-dasharray="{{ t.dash }}"></polyline>
+                </sc-for>
+              </sc-if>
+            </svg>
+          </sc-if>
+
+          <!-- corner ticks -->
+          <div style="position:absolute;top:9px;left:9px;width:16px;height:16px;border-top:1.5px solid rgba(89,199,219,.6);border-left:1.5px solid rgba(89,199,219,.6)"></div>
+          <div style="position:absolute;top:9px;right:9px;width:16px;height:16px;border-top:1.5px solid rgba(89,199,219,.6);border-right:1.5px solid rgba(89,199,219,.6)"></div>
+          <div style="position:absolute;bottom:9px;left:9px;width:16px;height:16px;border-bottom:1.5px solid rgba(89,199,219,.6);border-left:1.5px solid rgba(89,199,219,.6)"></div>
+          <div style="position:absolute;bottom:9px;right:9px;width:16px;height:16px;border-bottom:1.5px solid rgba(89,199,219,.6);border-right:1.5px solid rgba(89,199,219,.6)"></div>
+
+          <!-- top-left frame readout -->
+          <div style="position:absolute;top:14px;left:34px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(199,210,222,.85);letter-spacing:.06em;text-shadow:0 1px 3px #000">
+            <div>{{ frameSourceLabel }}</div>
+            <div style="color:rgba(146,165,189,.8);margin-top:2px">{{ frameDimLabel }}</div>
+          </div>
+
+          <!-- standby notice -->
+          <sc-if value="{{ showStandbyNotice }}" hint-placeholder-val="{{ true }}">
+            <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 18px;background:rgba(8,11,16,.7);border:1px solid rgba(242,169,60,.32);border-radius:8px;backdrop-filter:blur(4px);max-width:330px;text-align:center">
+              <div style="display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:50%;background:#F2A93C;animation:pulse 1.6s infinite"></span><span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.12em;color:#F2A93C">STANDBY</span></div>
+              <span style="font-size:11.5px;color:#D6DEE7;line-height:1.5">Live motion · SAM · track overlays stream from the detection service. Showing verified HDC scores on the demo scenes.</span>
+              <button onClick="{{ connect }}" style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#59C7DB;background:rgba(89,199,219,.08);border:1px solid rgba(89,199,219,.45);border-radius:4px;padding:5px 13px;cursor:pointer;letter-spacing:.06em">CONNECT SERVICE</button>
+            </div>
+          </sc-if>
+
+          <!-- scene caption -->
+          <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 16px 12px;background:linear-gradient(0deg,rgba(5,7,10,.92),transparent)">
+            <div style="font-size:12.5px;color:#E7EDF4;line-height:1.45;max-width:78%">{{ frameCaption }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- transport -->
+      <div style="flex:none;border-top:1px solid rgba(146,165,189,.13);background:#0C1118;padding:11px 18px">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="display:flex;gap:4px">
+            <button onClick="{{ prevFrame }}" title="previous" style="width:34px;height:34px;border:1px solid rgba(146,165,189,.18);background:#11161F;color:#C7D2DE;border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center">◀</button>
+            <button onClick="{{ togglePlay }}" title="play/pause" style="width:42px;height:34px;border:1px solid rgba(89,199,219,.4);background:rgba(89,199,219,.12);color:#59C7DB;border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center">{{ playIcon }}</button>
+            <button onClick="{{ nextFrame }}" title="next" style="width:34px;height:34px;border:1px solid rgba(146,165,189,.18);background:#11161F;color:#C7D2DE;border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center">▶</button>
+          </div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#C7D2DE;min-width:96px">FRAME {{ frameNoStr }}</div>
+          <!-- track timeline -->
+          <div style="flex:1;display:flex;align-items:center;gap:3px;height:34px">
+            <sc-for list="{{ timeline }}" as="tf" hint-placeholder-count="8">
+              <button onClick="{{ tf.onClick }}" title="{{ tf.title }}" style="flex:1;height:100%;border:1px solid {{ tf.border }};background:{{ tf.bg }};border-radius:3px;cursor:pointer;position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:3px;gap:2px;overflow:hidden">
+                <div style="height:{{ tf.barH }};background:{{ tf.barColor }};border-radius:1px;width:100%"></div>
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:#7E8B9C;text-align:center">{{ tf.label }}</div>
+              </button>
+            </sc-for>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#59C7DB;border:1px solid rgba(89,199,219,.4);background:rgba(89,199,219,.1);border-radius:5px;padding:8px 13px;cursor:pointer;letter-spacing:.04em">
+            <span style="font-size:13px">↑</span> UPLOAD VIDEO
+            <input type="file" accept="video/*" onChange="{{ onVideo }}" style="display:none">
+          </label>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT RAIL: HDC inspector -->
+    <aside style="width:352px;flex:none;border-left:1px solid rgba(146,165,189,.13);background:#0C1118;overflow-y:auto;display:flex;flex-direction:column">
+      <div style="padding:14px 16px 10px;border-bottom:1px solid rgba(146,165,189,.1);display:flex;align-items:center;gap:9px">
+        <span style="width:9px;height:9px;border-radius:2px;background:#35D07F"></span>
+        <div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:#5C6878;text-transform:uppercase">HDC&nbsp;·&nbsp;Stage 3</div>
+          <div style="font-size:12.5px;font-weight:600;margin-top:2px">Candidate verdicts</div>
+        </div>
+        <div style="flex:1"></div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;color:#35D07F">{{ candCountStr }}</div>
+      </div>
+
+      <div style="padding:12px 16px;display:flex;flex-direction:column;gap:11px">
+        <sc-for list="{{ candidates }}" as="c" hint-placeholder-count="0">
+          <div style="background:#0A0E14;border:1px solid {{ c.border }};border-radius:6px;padding:12px 13px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:11px">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.07em;color:{{ c.color }};border:1px solid {{ c.border2 }};background:{{ c.chipBg }};padding:3px 8px;border-radius:4px">{{ c.verdict }}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7E8B9C">{{ c.bboxLabel }}</span>
+              <div style="flex:1"></div>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;color:{{ c.color }}">{{ c.scoreStr }}</span>
+            </div>
+            <!-- score band gauge -->
+            <div style="position:relative;height:8px;background:#11161F;border-radius:4px;margin-bottom:6px">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:{{ c.fillPct }};background:{{ c.color }};border-radius:4px;opacity:.55"></div>
+              <div style="position:absolute;left:35%;top:-3px;bottom:-3px;width:1.5px;background:#F2A93C" title="loose 0.48"></div>
+              <div style="position:absolute;left:72.5%;top:-3px;bottom:-3px;width:1.5px;background:#35D07F" title="strict 0.78"></div>
+              <div style="position:absolute;left:{{ c.dotPct }};top:50%;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;background:{{ c.color }};box-shadow:0 0 0 2px #0A0E14"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878">
+              <span>0.20</span><span style="color:#F2A93C">0.48</span><span style="color:#35D07F">0.78</span><span>1.00</span>
+            </div>
+            <!-- matched view -->
+            <div style="display:flex;align-items:center;gap:11px;margin-top:11px;padding-top:11px;border-top:1px solid rgba(146,165,189,.1)">
+              <div style="width:46px;height:46px;flex:none;background:#11161F;border:1px solid rgba(146,165,189,.14);border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden">
+                <sc-if value="{{ c.hasPose }}" hint-placeholder-val="{{ false }}">
+                  <div style="width:100%;height:100%;background-size:contain;background-position:center;background-repeat:no-repeat;opacity:.9;background-image:url('{{ c.poseThumb }}')"></div>
+                </sc-if>
+                <sc-if value="{{ c.noPose }}" hint-placeholder-val="{{ true }}">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5C6878">—</span>
+                </sc-if>
+              </div>
+              <div style="flex:1">
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878;text-transform:uppercase">Best-match pose</div>
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#C7D2DE;margin-top:2px">{{ c.poseLabel }}</div>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+
+        <sc-if value="{{ noCandidates }}" hint-placeholder-val="{{ false }}">
+          <div style="background:#0A0E14;border:1px dashed rgba(146,165,189,.2);border-radius:6px;padding:22px 14px;text-align:center">
+            <div style="font-size:13px;color:#C7D2DE;font-weight:500">No matches above loose</div>
+            <div style="font-size:11.5px;color:#7E8B9C;margin-top:5px;line-height:1.5">{{ rejectNote }}</div>
+          </div>
+        </sc-if>
+      </div>
+
+      <!-- tracking summary -->
+      <div style="margin-top:14px;padding:13px 16px;border-top:1px solid rgba(146,165,189,.1)">
+        <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">
+          <span style="width:9px;height:9px;border-radius:2px;background:#E7EDF4"></span>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Stage 4 — Tracking</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">CONFIRMED</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;color:#35D07F;margin-top:1px">{{ confirmedStr }}</div>
+          </div>
+          <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">TENTATIVE</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;color:#F2A93C;margin-top:1px">{{ tentativeStr }}</div>
+          </div>
+          <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">PROMOTE</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;color:#C7D2DE;margin-top:1px">3 hits</div>
+          </div>
+        </div>
+        <div style="font-size:10.5px;color:#7E8B9C;line-height:1.5;margin-top:9px">Tentative tracks promote to confirmed after 3 SAM-graded hits. Motion proposals seed tracks but never promote alone.</div>
+      </div>
+    </aside>
+  </div>
+  </sc-if>
+
+  <!-- ============ MEMORY BANK MODE ============ -->
+  <sc-if value="{{ isBank }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Memory Bank" style="flex:1;display:flex;min-height:0">
+
+    <!-- LEFT: airframe inventory -->
+    <aside style="width:312px;flex:none;border-right:1px solid rgba(146,165,189,.13);background:#0C1118;overflow-y:auto">
+      <div style="padding:14px 16px 10px;border-bottom:1px solid rgba(146,165,189,.1)">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Airframe inventory</div>
+        <div style="font-size:11.5px;color:#93A1B3;margin-top:4px;line-height:1.5">One memory per rendered view. Add airframe types to widen coverage.</div>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:11px">
+        <sc-for list="{{ airframes }}" as="af" hint-placeholder-count="1">
+          <div style="background:{{ af.bg }};border:1px solid {{ af.border }};border-radius:7px;padding:13px;position:relative;overflow:hidden">
+            <div style="display:flex;align-items:center;gap:11px">
+              <div style="width:48px;height:48px;flex:none;background:#0A0E14;border:1px solid rgba(146,165,189,.14);border-radius:5px;display:flex;align-items:center;justify-content:center;overflow:hidden">
+                <sc-if value="{{ af.active }}" hint-placeholder-val="{{ true }}">
+                  <img src="assets/sil/r_y045_p030.png" style="width:100%;height:100%;object-fit:contain;opacity:.92">
+                </sc-if>
+                <sc-if value="{{ af.empty }}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size:19px;color:#3A4452">+</span>
+                </sc-if>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13px;font-weight:600;color:{{ af.titleColor }}">{{ af.name }}</div>
+                <div style="font-size:10.5px;color:#7E8B9C;margin-top:2px">{{ af.sub }}</div>
+              </div>
+            </div>
+            <sc-if value="{{ af.active }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;gap:7px;margin-top:11px">
+                <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.1);border-radius:4px;padding:6px 8px">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878;letter-spacing:.08em">VIEWS</div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:#59C7DB">{{ af.views }}</div>
+                </div>
+                <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.1);border-radius:4px;padding:6px 8px">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878;letter-spacing:.08em">STATUS</div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#35D07F;margin-top:2px">● LIVE</div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+        <button style="background:none;border:1px dashed rgba(146,165,189,.25);border-radius:7px;padding:13px;color:#7E8B9C;font-family:'IBM Plex Sans',sans-serif;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+          <span style="font-size:15px">+</span> Add airframe type
+        </button>
+        <div style="font-size:10.5px;color:#5C6878;line-height:1.6;padding:2px 2px">Adding an airframe runs the render sweep → encodes every silhouette view with the <span style="color:#93A1B3">same</span> RFF encoder → appends to the bank. No retraining.</div>
+      </div>
+    </aside>
+
+    <!-- CENTER: pose sphere -->
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column;background:radial-gradient(120% 120% at 50% 0%,#0E1420,#090C11);overflow-y:auto">
+      <div style="padding:16px 22px 6px;display:flex;align-items:flex-end;gap:16px">
+        <div>
+          <div style="font-size:15px;font-weight:600;letter-spacing:.01em">Pose sphere — Shahed-136</div>
+          <div style="font-size:11.5px;color:#93A1B3;margin-top:3px">Silhouette coverage across the rotation sweep. Scale is normalized away, so distance never enters the bank.</div>
+        </div>
+        <div style="flex:1"></div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#5C6878;text-align:right;line-height:1.7">
+          <div>YAW 24 × 15°&nbsp;&nbsp;·&nbsp;&nbsp;PITCH 13 × 15°</div>
+          <div>ROLL 12 × 30°&nbsp;&nbsp;=&nbsp;&nbsp;<span style="color:#59C7DB">3,744 views</span></div>
+        </div>
+      </div>
+
+      <!-- grid -->
+      <div style="padding:14px 22px 8px">
+        <div style="display:flex;gap:6px;margin-bottom:6px;padding-left:46px">
+          <sc-for list="{{ yawHeaders }}" as="yh" hint-placeholder-count="8">
+            <div style="flex:1;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#7E8B9C">{{ yh }}</div>
+          </sc-for>
+        </div>
+        <sc-for list="{{ poseRows }}" as="row" hint-placeholder-count="0">
+          <div style="display:flex;gap:6px;margin-bottom:6px;align-items:stretch">
+            <div style="width:40px;flex:none;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#7E8B9C">{{ row.label }}</div>
+            <sc-for list="{{ row.cells }}" as="cell" hint-placeholder-count="0">
+              <button onClick="{{ cell.onClick }}" title="{{ cell.title }}" style="flex:1;aspect-ratio:1;background:{{ cell.bg }};border:1px solid {{ cell.border }};border-radius:4px;cursor:pointer;padding:4px;position:relative;transition:border-color .1s">
+                <div style="width:100%;height:100%;background-size:contain;background-position:center;background-repeat:no-repeat;opacity:{{ cell.op }};background-image:url('{{ cell.thumb }}')"></div>
+              </button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+
+      <!-- roll strip -->
+      <div style="padding:10px 22px 22px">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.13em;color:#5C6878;text-transform:uppercase;margin-bottom:9px">Roll axis — selected pose, 12 × 30°</div>
+        <div style="display:flex;gap:6px">
+          <sc-for list="{{ rollCells }}" as="rc" hint-placeholder-count="0">
+            <div style="flex:1;background:#0C1118;border:1px solid rgba(146,165,189,.12);border-radius:4px;padding:5px;text-align:center">
+              <div style="width:100%;aspect-ratio:1;background-size:contain;background-position:center;background-repeat:no-repeat;opacity:.85;background-image:url('{{ rc.thumb }}')"></div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:#5C6878;margin-top:2px">{{ rc.label }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT: encoder + quality -->
+    <aside style="width:352px;flex:none;border-left:1px solid rgba(146,165,189,.13);background:#0C1118;overflow-y:auto">
+      <div style="padding:14px 16px 10px;border-bottom:1px solid rgba(146,165,189,.1)">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Encoder spec</div>
+      </div>
+      <div style="padding:13px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px"><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878;letter-spacing:.08em">DIMENSION</div><div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:#C7D2DE">10,240</div></div>
+        <div style="background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px"><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878;letter-spacing:.08em">KERNEL γ</div><div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:#C7D2DE">2.0</div></div>
+        <div style="background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px"><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878;letter-spacing:.08em">CANONICAL</div><div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:#C7D2DE">64×64</div></div>
+        <div style="background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 11px"><div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:#5C6878;letter-spacing:.08em">PRECISION</div><div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:#C7D2DE">fp16</div></div>
+      </div>
+      <div style="padding:2px 16px 14px">
+        <div style="font-size:10.5px;color:#7E8B9C;line-height:1.6">Random-Fourier-feature encoder (OnlineHD scheme). Matching is a dot product — edge-deployable. One encoder for the whole bank, identical in build and inference.</div>
+      </div>
+
+      <div style="padding:13px 16px 10px;border-top:1px solid rgba(146,165,189,.1)">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Match quality — verified scenes</div>
+      </div>
+      <div style="padding:13px 16px">
+        <!-- score scatter against bands -->
+        <div style="position:relative;height:74px;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:6px;margin-bottom:8px">
+          <div style="position:absolute;left:35%;top:6px;bottom:18px;width:1.5px;background:rgba(242,169,60,.6)"></div>
+          <div style="position:absolute;left:72.5%;top:6px;bottom:18px;width:1.5px;background:rgba(53,208,127,.6)"></div>
+          <div style="position:absolute;left:35%;bottom:3px;transform:translateX(-50%);font-family:'IBM Plex Mono',monospace;font-size:8px;color:#F2A93C">loose .48</div>
+          <div style="position:absolute;left:72.5%;bottom:3px;transform:translateX(-50%);font-family:'IBM Plex Mono',monospace;font-size:8px;color:#35D07F">strict .78</div>
+          <sc-for list="{{ scoreDots }}" as="d" hint-placeholder-count="8">
+            <div title="{{ d.title }}" style="position:absolute;left:{{ d.left }};top:{{ d.top }};width:9px;height:9px;border-radius:50%;background:{{ d.color }};transform:translate(-50%,-50%);box-shadow:0 0 6px {{ d.glow }}"></div>
+          </sc-for>
+        </div>
+        <div style="font-size:10px;color:#5C6878;line-height:1.5;margin-bottom:14px">8 verified targets across clear / overcast / fog / tiny / hard-pose scenes. Birds &amp; blobs reject cleanly.</div>
+
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 12px">
+            <span style="font-size:11.5px;color:#93A1B3">Target vs distractor AUC</span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:#35D07F">1.000</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 12px">
+            <span style="font-size:11.5px;color:#93A1B3">Loose-band recall</span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:#C7D2DE">100%</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 12px">
+            <span style="font-size:11.5px;color:#93A1B3">Distractor false-positive rate</span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:#35D07F">0.0%</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:9px 12px">
+            <span style="font-size:11.5px;color:#93A1B3">Tracking ID switches</span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:#35D07F">0</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:&quot;100%&quot;}}">
+class Component extends DCLogic {
+  state = {
+    mode: 'pipeline',
+    api: 'http://127.0.0.1:7799',
+    status: 'connecting',      // connecting | live | standby
+    device: '—',
+    layers: { motion: true, sam: true, hdc: true, track: true },
+    sceneIdx: 0,
+    playing: false,
+    selPose: { yaw: 45, pitch: 30 },
+    // live mode
+    liveFrames: null,          // array of processed frames {img,w,h,motion,sam,hdc,tracks,confirmed,tentative}
+    frameIdx: 0,
+    processing: false,
+    procMsg: ''
+  };
+
+  // ---- real embedded artifacts ----
+  cfg() {
+    if (this._cfg) return this._cfg;
+    const C = {
+      strict: 0.78, loose: 0.48,
+      yaws: [0, 45, 90, 135, 180, 225, 270, 315],
+      pitches: [90, 60, 30, 0, -30, -60, -90],
+      scenes: [
+        { name:'clear_strict',   img:'assets/scenes/clear_strict.png',   w:1280,h:720,
+          caption:'Clear sky, mid-size drone — single strict match.',
+          cands:[{score:0.848,bbox:'825,174 107×133',pose:[0,-90,30]}] },
+        { name:'clear_birds',    img:'assets/scenes/clear_birds.png',     w:1280,h:720,
+          caption:'Clear sky, drone among birds — drone matches strict, birds reject.',
+          cands:[{score:0.843,bbox:'910,287 78×26',pose:[90,-15,0]}], rejects:'Bird silhouettes scored below the loose cutoff.' },
+        { name:'overcast_birds', img:'assets/scenes/overcast_birds.png',  w:1280,h:720,
+          caption:'Overcast, drone + birds — strict match holds, clean rejects.',
+          cands:[{score:0.855,bbox:'857,191 83×57',pose:[45,-30,30]}], rejects:'Birds rejected; no false alarm under flat lighting.' },
+        { name:'fog_loose',      img:'assets/scenes/fog_loose.png',       w:1280,h:720,
+          caption:'Fog — score drops into the loose band. Track & re-query (lenient SAM preset).',
+          cands:[{score:0.696,bbox:'606,267 67×25',pose:[135,15,180]}] },
+        { name:'tiny_target',    img:'assets/scenes/tiny_target.png',     w:1280,h:720,
+          caption:'≈32 px target near the practical range floor — still flagged loose+.',
+          cands:[{score:0.709,bbox:'685,187 29×25',pose:[135,-75,300]}] },
+        { name:'two_drones',     img:'assets/scenes/two_drones.png',      w:1280,h:720,
+          caption:'Two drones, different poses — the bank covers the pose sphere.',
+          cands:[{score:0.868,bbox:'378,146 82×108',pose:[180,-75,0]},{score:0.678,bbox:'918,339 62×40',pose:[135,15,210]}] },
+        { name:'hard_pose',      img:'assets/scenes/hard_pose.png',       w:1280,h:720,
+          caption:'Near edge-on pose — weakest silhouette, still flagged.',
+          cands:[{score:0.698,bbox:'768,237 65×44',pose:[180,15,150]}] },
+        { name:'birds_only',     img:'assets/scenes/birds_only.png',      w:1280,h:720,
+          caption:'Birds only — everything rejects. No false alarm.',
+          cands:[], rejects:'All segments scored below the loose cutoff — correctly suppressed.' }
+      ],
+      // real per-frame track log (track_video_out.json, scenario "appearance")
+      trackRun: [
+        {frame:0,motion:0,tracks:2,confirmed:0},
+        {frame:1,motion:4,tracks:6,confirmed:0},
+        {frame:2,motion:0,tracks:6,confirmed:0},
+        {frame:3,motion:0,tracks:6,confirmed:1},
+        {frame:4,motion:0,tracks:6,confirmed:1},
+        {frame:5,motion:0,tracks:6,confirmed:1},
+        {frame:6,motion:1,tracks:7,confirmed:1},
+        {frame:7,motion:0,tracks:7,confirmed:1}
+      ]
+    };
+    this._cfg = C;
+    return C;
+  }
+
+  componentDidMount() { this.connect(); }
+
+  async connect() {
+    this.setState({ status: 'connecting' });
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 1400);
+      const r = await fetch(this.state.api + '/api/state', { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!r.ok) throw new Error('bad');
+      const j = await r.json();
+      this.setState({ status: 'live', device: (j.device || 'mps').toUpperCase() });
+    } catch (e) {
+      this.setState({ status: 'standby', device: 'MPS' });
+    }
+  }
+
+  pad3(n){ n=Math.abs(n); return n<10?'00'+n:n<100?'0'+n:''+n; }
+  pitchFile(p){ return p>=0 ? 'p'+this.pad3(p) : 'p-'+this.pad3(-p); }
+  poseThumb(yaw,pitch){ return 'assets/sil/r_y'+this.pad3(yaw)+'_'+this.pitchFile(pitch)+'.png'; }
+
+  verdictOf(s){ const C=this.cfg(); return s>=C.strict?'MATCH_STRICT':s>=C.loose?'MATCH_LOOSE':'REJECT'; }
+  colorOf(v){ return v==='MATCH_STRICT'?'#35D07F':v==='MATCH_LOOSE'?'#F2A93C':'#6E7A8A'; }
+
+  // transport
+  nFrames(){ return this.state.status==='live' && this.state.liveFrames ? this.state.liveFrames.length : this.cfg().scenes.length; }
+  curIdx(){ return this.state.status==='live' && this.state.liveFrames ? this.state.frameIdx : this.state.sceneIdx; }
+  setIdx(i){ const n=this.nFrames(); const k=((i%n)+n)%n;
+    if(this.state.status==='live' && this.state.liveFrames) this.setState({frameIdx:k}); else this.setState({sceneIdx:k}); }
+  nextFrame(){ this.setIdx(this.curIdx()+1); }
+  prevFrame(){ this.setIdx(this.curIdx()-1); }
+  togglePlay(){
+    if(this.state.playing){ clearInterval(this._timer); this.setState({playing:false}); return; }
+    this._timer=setInterval(()=>this.setIdx(this.curIdx()+1),900);
+    this.setState({playing:true});
+  }
+  componentWillUnmount(){ clearInterval(this._timer); }
+
+  toggleLayer(k){ const L={...this.state.layers}; L[k]=!L[k]; this.setState({layers:L}); }
+
+  // ---- live video processing ----
+  async onVideo(e){
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    if(this.state.status!=='live'){
+      this.setState({procMsg:'Connect the detection service first (run server.py), then re-upload.'});
+      await this.connect();
+      if(this.state.status!=='live') return;
+    }
+    clearInterval(this._timer);
+    this.setState({playing:false, processing:true, procMsg:'Decoding video…', liveFrames:[], frameIdx:0});
+    try{
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.src=url; v.muted=true; v.playsInline=true;
+      await new Promise((res,rej)=>{ v.onloadeddata=res; v.onerror=rej; });
+      const dur = v.duration||0;
+      const fps = 3, step = 1/fps, maxF = Math.min(40, Math.ceil(dur*fps));
+      const cv = document.createElement('canvas');
+      const W = Math.min(960, v.videoWidth||960); const scale=W/(v.videoWidth||960);
+      cv.width=W; cv.height=Math.round((v.videoHeight||540)*scale);
+      const cx = cv.getContext('2d');
+      let sid=null;
+      try{ const s=await fetch(this.state.api+'/api/track/start',{method:'POST'}); sid=(await s.json()).session; }catch(_){}
+      const frames=[];
+      for(let i=0;i<maxF;i++){
+        const t=Math.min(dur, i*step);
+        await new Promise(res=>{ v.onseeked=res; v.currentTime=t; });
+        cx.drawImage(v,0,0,cv.width,cv.height);
+        this.setState({procMsg:'Detecting frame '+(i+1)+' / '+maxF+'…'});
+        const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85));
+        const fd=new FormData(); fd.append('frame',blob); if(sid) fd.append('session',sid); fd.append('index',i);
+        let res;
+        try{ const rr=await fetch(this.state.api+'/api/track/frame',{method:'POST',body:fd}); res=await rr.json(); }
+        catch(err){ this.setState({processing:false,procMsg:'Detection service error.'}); URL.revokeObjectURL(url); return; }
+        frames.push(this.normFrame(res, cv.toDataURL('image/jpeg',0.85), cv.width, cv.height));
+        this.setState({liveFrames:[...frames]});
+      }
+      URL.revokeObjectURL(url);
+      this.setState({processing:false, procMsg:'', frameIdx:0});
+    }catch(err){ this.setState({processing:false, procMsg:'Could not process video.'}); }
+  }
+
+  normFrame(res, img, w, h){
+    res = res||{};
+    const segs=(res.segments||[]).map(s=>{
+      const v=s.verdict||this.verdictOf(s.score||0);
+      return {bbox:s.bbox, poly:s.polygon?s.polygon.map(p=>p.join(',')).join(' '):'', score:s.score, verdict:v, pose:s.pose};
+    });
+    return {
+      img, w:res.width||w, h:res.height||h,
+      motion:(res.motion||[]).map(b=>({x:b[0],y:b[1],w:b[2],h:b[3]})),
+      sam:segs.filter(s=>s.poly).map(s=>({poly:s.poly})),
+      hdc:segs.filter(s=>s.verdict!=='REJECT').map(s=>({x:s.bbox[0],y:s.bbox[1],w:s.bbox[2],h:s.bbox[3],color:this.colorOf(s.verdict),sw:3})),
+      tracks:(res.tracks||[]).map(t=>({path:(t.path||[]).map(p=>p.join(',')).join(' '),color:t.state==='confirmed'?'#35D07F':'#9AA7B6',dash:t.state==='confirmed'?'0':'5 4',state:t.state,id:t.id})),
+      confirmed:(res.tracks||[]).filter(t=>t.state==='confirmed').length,
+      tentative:(res.tracks||[]).filter(t=>t.state==='tentative').length,
+      segs
+    };
+  }
+
+  renderVals() {
+    const C = this.cfg();
+    const S = this.state;
+    const live = S.status==='live' && S.liveFrames && S.liveFrames.length>0;
+    const idx = this.curIdx();
+    const scene = C.scenes[Math.min(S.sceneIdx, C.scenes.length-1)];
+    const cf = live ? S.liveFrames[Math.min(idx, S.liveFrames.length-1)] : null;
+
+    // ----- tabs / status -----
+    const tabBase='font-family:\'IBM Plex Sans\',sans-serif;font-size:11px;font-weight:600;letter-spacing:.05em;padding:6px 14px;border:none;border-radius:4px;cursor:pointer;';
+    const tabOn=tabBase+'background:#1B2430;color:#E7EDF4;';
+    const tabOff=tabBase+'background:transparent;color:#7E8B9C;';
+    const stat = S.status;
+    const statusMap = {
+      connecting:{label:'CONNECTING',color:'#F2A93C',pulse:'pulse 1s infinite'},
+      live:{label:'LIVE SERVICE',color:'#35D07F',pulse:'pulse 2.5s infinite'},
+      standby:{label:'STANDBY',color:'#7E8B9C',pulse:'none'}
+    }[stat];
+
+    // ----- stage rail -----
+    const L=S.layers;
+    const liveCount=(arr)=> live ? arr : null;
+    const motionN = live ? cf.motion.length : null;
+    const samN = live ? cf.sam.length : null;
+    const hdcN = live ? cf.segs.filter(s=>s.verdict!=='REJECT').length : (scene.cands?scene.cands.length:0);
+    const tr = C.trackRun[Math.min(idx,C.trackRun.length-1)];
+    const toggleStyleFor=(on,color)=>'display:flex;align-items:center;gap:6px;font-family:\'IBM Plex Mono\',monospace;font-size:9px;font-weight:600;letter-spacing:.06em;padding:3px 8px;border-radius:4px;cursor:pointer;border:1px solid '+(on?color:'rgba(146,165,189,.2)')+';background:'+(on?'rgba(89,199,219,.0)':'transparent')+';color:'+(on?color:'#5C6878')+';';
+    const mkStage=(num,key,name,color,desc,mLabel,mVal,m2Label,m2Val)=>({
+      num,name,color,desc,
+      metaLabel:mLabel,metaValue:mVal,meta2Label:m2Label,meta2Value:m2Val,
+      onToggle:()=>this.toggleLayer(key),
+      toggleStyle:toggleStyleFor(L[key],color),
+      toggleLabel:L[key]?'ON':'OFF',
+      dotColor:L[key]?color:'#3A4452'
+    });
+    const dash='—';
+    const stages=[
+      mkStage('01','motion','Motion',  '#5BA8FF','Frame-difference vs a running background flags changed regions as candidate boxes.',
+        'ROIs', motionN==null?dash:String(motionN), 'cost','~1ms'),
+      mkStage('02','sam','Segmentation','#B98BFF','Segment Anything turns the frame into class-agnostic silhouette masks.',
+        'SEGMENTS', samN==null?dash:String(samN), 'model','ViT-B'),
+      mkStage('03','hdc','HDC match','#35D07F','Each silhouette is scored against the memory bank — strict / loose / reject.',
+        'CANDIDATES', String(hdcN), 'bank','3,744'),
+      mkStage('04','track','Tracking','#E7EDF4','Matches associate across frames; tracks promote tentative → confirmed.',
+        'CONFIRMED', live?String(cf.confirmed):String(tr.confirmed), 'tracks', live?String(cf.tracks?cf.tracks.length:(cf.confirmed+cf.tentative)):String(tr.tracks))
+    ];
+
+    // ----- viewport -----
+    const frameImg = live ? cf.img : scene.img;
+    const frameImgFilter = live ? '' : 'filter:saturate(.96) brightness(.96)';
+    // demo scenes carry verified candidate boxes as "x,y w×h" strings — draw
+    // them on the image so the verified detections are spatial, not rail-only.
+    const parseBox = (str)=>{ const m=/(-?\d+)\s*,\s*(-?\d+)\s+(\d+)\D+(\d+)/.exec(str||'');
+      return m?{x:+m[1],y:+m[2],w:+m[3],h:+m[4]}:null; };
+    const demoHdc = live ? [] : (scene.cands||[]).map(c=>{ const b=parseBox(c.bbox);
+      if(!b) return null; const col=this.colorOf(this.verdictOf(c.score));
+      return {x:b.x,y:b.y,w:b.w,h:b.h,color:col,sw:3}; }).filter(Boolean);
+
+    const hasOverlay = live || demoHdc.length>0;
+    const overlayViewBox = live ? ('0 0 '+cf.w+' '+cf.h) : '0 0 1280 720';
+    const ov = live ? cf : {motion:[],sam:[],hdc:demoHdc,tracks:[]};
+    const frameSourceLabel = live ? 'SRC · UPLOADED VIDEO' : ('SRC · DEMO SCENE — '+scene.name);
+    const frameDimLabel = live ? (cf.w+' × '+cf.h+' px') : (scene.w+' × '+scene.h+' px');
+    const frameCaption = live ? ('Frame '+(idx+1)+' — '+cf.confirmed+' confirmed, '+cf.tentative+' tentative track(s).') : scene.caption;
+    // only show the connect modal when truly disconnected; once live, demo
+    // scenes show their verified boxes and UPLOAD VIDEO drives live overlays.
+    const showStandbyNotice = S.status!=='live';
+    const frameNoStr = (idx+1)+' / '+this.nFrames();
+
+    // ----- candidates (right rail) -----
+    const rawCands = live
+      ? cf.segs.filter(s=>s.verdict!=='REJECT').sort((a,b)=>b.score-a.score)
+            .map(s=>({score:s.score,bbox:(s.bbox[0]+','+s.bbox[1]+' '+s.bbox[2]+'×'+s.bbox[3]),pose:s.pose}))
+      : (scene.cands||[]).slice().sort((a,b)=>b.score-a.score);
+    const gauge=(s)=>{ const pct=Math.max(0,Math.min(1,(s-0.2)/0.8))*100; return pct.toFixed(1)+'%'; };
+    const candidates = rawCands.map(c=>{
+      const v=this.verdictOf(c.score); const color=this.colorOf(v);
+      const hasPose = !!(c.pose && c.pose.length===3);
+      let poseLabel='from live match', poseThumb='';
+      if(hasPose){ const[y,p,r]=c.pose; poseLabel='yaw '+Math.round(y)+'° · pitch '+Math.round(p)+'° · roll '+Math.round(r)+'°';
+        poseThumb=this.poseThumb(Math.round(y/45)*45%360, Math.max(-90,Math.min(90,Math.round(p/30)*30))); }
+      return {
+        verdict: v==='MATCH_STRICT'?'STRICT':v==='MATCH_LOOSE'?'LOOSE':'REJECT',
+        color, border:'rgba('+(v==='MATCH_STRICT'?'53,208,127':v==='MATCH_LOOSE'?'242,169,60':'110,122,138')+',.35)',
+        border2:'rgba('+(v==='MATCH_STRICT'?'53,208,127':'242,169,60')+',.5)',
+        chipBg:'rgba('+(v==='MATCH_STRICT'?'53,208,127':'242,169,60')+',.1)',
+        scoreStr:c.score.toFixed(3), bboxLabel:c.bbox,
+        fillPct:gauge(c.score), dotPct:gauge(c.score),
+        hasPose, noPose:!hasPose, poseThumb, poseLabel
+      };
+    });
+    const noCandidates = candidates.length===0;
+    const rejectNote = live ? 'All segments below loose this frame.' : (scene.rejects||'No targets in this frame.');
+    const candCountStr = String(candidates.length);
+
+    // tracking summary
+    const confirmedStr = live ? String(cf.confirmed) : String(tr.confirmed);
+    const tentativeStr = live ? String(cf.tentative) : String(Math.max(0, tr.tracks - tr.confirmed));
+
+    // ----- timeline -----
+    const tlData = live ? S.liveFrames.map((f,i)=>({frame:i,confirmed:f.confirmed,tracks:(f.confirmed+f.tentative),motion:f.motion.length}))
+                        : C.trackRun;
+    const maxTracks = Math.max(1, ...tlData.map(d=>d.tracks||d.confirmed||1));
+    const timeline = tlData.map((d,i)=>{
+      const sel = i===idx;
+      const conf = (d.confirmed||0)>0;
+      return {
+        onClick:()=>this.setIdx(i),
+        title:'frame '+i+' · '+(d.tracks||0)+' tracks · '+(d.confirmed||0)+' confirmed',
+        border: sel?'rgba(89,199,219,.7)':'rgba(146,165,189,.14)',
+        bg: sel?'rgba(89,199,219,.1)':'#0A0E14',
+        barH: Math.round(8+((d.tracks||0)/maxTracks)*16)+'px',
+        barColor: conf?'#35D07F':'#5BA8FF',
+        label: i
+      };
+    });
+
+    // ----- bank mode -----
+    const yawHeaders = C.yaws.map(y=>y+'°');
+    const poseRows = C.pitches.map(p=>({
+      label:(p>0?'+':'')+p+'°',
+      cells: C.yaws.map(y=>{
+        const sel = S.selPose.yaw===y && S.selPose.pitch===p;
+        return {
+          thumb:this.poseThumb(y,p),
+          title:'yaw '+y+'° · pitch '+p+'°',
+          onClick:()=>this.setState({selPose:{yaw:y,pitch:p}}),
+          bg: sel?'rgba(89,199,219,.12)':'#0C1118',
+          border: sel?'#59C7DB':'rgba(146,165,189,.1)',
+          op: sel?'1':'.62'
+        };
+      })
+    }));
+    const rolls=[0,30,60,90,120,150,180,210,240,270,300,330];
+    const rollCells = rolls.map(d=>({
+      thumb: d===0?'assets/sil/r_y000_p000.png':'assets/sil/roll_r'+this.pad3(d)+'.png',
+      label: d+'°'
+    }));
+    const airframes=[
+      {name:'Shahed-136', sub:'Delta-wing OWA loitering munition', views:'3,744', active:true, empty:false,
+        bg:'rgba(89,199,219,.05)', border:'rgba(89,199,219,.35)', titleColor:'#E7EDF4'},
+      {name:'Airframe slot B', sub:'Empty — run sweep to populate', active:false, empty:true,
+        bg:'#0A0E14', border:'rgba(146,165,189,.14)', titleColor:'#7E8B9C'},
+      {name:'Airframe slot C', sub:'Empty — run sweep to populate', active:false, empty:true,
+        bg:'#0A0E14', border:'rgba(146,165,189,.14)', titleColor:'#7E8B9C'}
+    ];
+    // score scatter (real verified scores)
+    const verified=[
+      {n:'clear_strict',s:0.848},{n:'clear_birds',s:0.843},{n:'overcast_birds',s:0.855},
+      {n:'fog_loose',s:0.696},{n:'tiny_target',s:0.709},{n:'two_drones·A',s:0.868},
+      {n:'two_drones·B',s:0.678},{n:'hard_pose',s:0.698}
+    ];
+    const xOf=(s)=>(((s-0.2)/0.8)*100).toFixed(1)+'%';
+    const tops=[26,52,38,60,30,44,56,34];
+    const scoreDots = verified.map((d,i)=>{ const v=this.verdictOf(d.s); const col=this.colorOf(v);
+      return {left:xOf(d.s), top:tops[i]+'%', color:col, glow:col, title:d.n+' · '+d.s.toFixed(3)+' ('+(v==='MATCH_STRICT'?'strict':'loose')+')'}; });
+
+    return {
+      // header
+      goPipeline:()=>this.setState({mode:'pipeline'}),
+      goBank:()=>this.setState({mode:'bank'}),
+      tabPipelineStyle: S.mode==='pipeline'?tabOn:tabOff,
+      tabBankStyle: S.mode==='bank'?tabOn:tabOff,
+      bankViewsStr:'3,744', deviceStr:S.device,
+      statusLabel:statusMap.label, statusColor:statusMap.color, statusPulse:statusMap.pulse,
+      statusBorder:'rgba('+(stat==='live'?'53,208,127':stat==='connecting'?'242,169,60':'126,139,156')+',.35)',
+      statusBg:'rgba('+(stat==='live'?'53,208,127':stat==='connecting'?'242,169,60':'126,139,156')+',.08)',
+      isPipeline:S.mode==='pipeline', isBank:S.mode==='bank', ready:true,
+      // stages
+      stages,
+      // viewport
+      frameImg, frameImgFilter, hasOverlay, overlayViewBox, ov, layers:L,
+      frameSourceLabel, frameDimLabel, frameCaption, showStandbyNotice,
+      connect:()=>this.connect(),
+      // transport
+      prevFrame:()=>this.prevFrame(), nextFrame:()=>this.nextFrame(), togglePlay:()=>this.togglePlay(),
+      playIcon:S.playing?'❚❚':'▶', frameNoStr, onVideo:(e)=>this.onVideo(e),
+      timeline,
+      // candidates
+      candidates, noCandidates, rejectNote, candCountStr, confirmedStr, tentativeStr,
+      // bank
+      airframes, yawHeaders, poseRows, rollCells, scoreDots
+    };
+  }
+}
+</script>
+</body>
+</html>

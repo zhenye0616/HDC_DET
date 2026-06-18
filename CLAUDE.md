@@ -23,6 +23,12 @@ Early implementation stage. Contents:
 - `metrics.py` — pure scoring metrics (AUC, operational/segmentation recall, FPR, strict/loose threshold recommendation, Youden-J).
 - `dataset.py` — `LabeledFrame` + adapters: `synthetic_frames` (the SCENES roster) and `real_frames` (image dir + `labels.json`); `parse_labels` is pure.
 - `validate.py` — validation gate: runs the live path over labeled data, reports score-distribution separation + recommended thresholds + systematic false positives to `validation/`. Report-only (never edits thresholds).
+- `vsa.py` — vendored VSA (Vector Symbolic Architecture) HDC from HLDEO (`detector_backend/benchmark/hdc.py` @ bf0bc6b), body verbatim + provenance header. MAP family primitives used by the temporal subsystem; distinct from the RFF `hdc.py`.
+- `motion.py` — pre-SAM frame-difference ROI proposer (running background → connected components).
+- `synth_video.py` — synthetic video from animated renders (+ ground-truth tracks); scenarios pan/appearance/crossing.
+- `temporal.py` — VSA `TrackManager`: encodes detections (8-col geometry+pose), gated one-to-one association via constant-velocity prediction, deterministic accumulator prototypes, tentative→confirmed lifecycle, novel-ROI emission.
+- `temporal_eval.py` — report-only synthetic tracking accuracy (ID switches) → `temporal_eval/`.
+- `track_video.py` — full temporal-path e2e on a frame sequence (motion ROI + SAM → RFF bank → VSA tracker).
 - `demo_scenes/` — 8 pre-verified gallery scenes (strict/loose/reject stories) used by app.py
 - `tests/` — pytest unit tests for the scene-generator helpers (no SAM/torch import)
 
@@ -59,6 +65,8 @@ uv run python make_demo_scenes.py [--only NAME] [--backgrounds DIR]  # rebuild +
 uv run python validate.py --dataset synthetic    # validation gate on SCENES
 uv run python validate.py --dataset real --dir <d> --labels <labels.json> \
   [--target-fpr 0.01 --target-recall 0.95]       # real-imagery seam
+uv run python temporal_eval.py            # synthetic tracking accuracy report
+uv run python track_video.py --scenario crossing --n-frames 6   # full temporal e2e
 uv run python -m pytest            # unit tests (scene-generator helpers)
 ```
 

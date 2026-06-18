@@ -234,14 +234,22 @@ detections (`data.py:93-121`), not rendered frames, bboxes, occlusion, or pose.
 
 Mirrors `validate.py`'s discipline:
 
-- **Synthetic video (GT available)** → accuracy: ID-switch count and a
-  MOTA-style association score, novelty hit (does it flag the appearance frame
-  within a tolerance), tentative→confirmed latency. Plus the **compute**
-  comparison (HDC cosine vs Kalman update), reusing HLDEO's framing.
-- **Real video (no GT)** → **compute-only + qualitative** overlay; accuracy
-  explicitly NOT reported (HLDEO `run_user` honesty).
-- Writes `temporal_eval/` (report.json + report.md + plots). Report-only; never
-  edits thresholds or `hdc.py`/`vsa.py`.
+- **Synthetic video (GT available)** → accuracy: ID-switch count, an association
+  recall (matched / GT-visible frames, the MOTA-style proxy), novelty hit (does
+  it spawn a track at the appearance frame within a tolerance), and
+  tentative→confirmed latency.
+- **Compute comparison (HDC cosine vs Kalman update)** is **deferred** — it is a
+  standalone benchmark that already exists in HLDEO (`experiments/tracking.py`)
+  and reproducing it here would require vendoring `KalmanCV` + timing harness.
+  Cross-reference HLDEO rather than duplicate it; revisit if a self-contained
+  compute panel is wanted later.
+- **Real video (no GT)** → would be **compute-only + qualitative** overlay,
+  accuracy explicitly NOT reported (HLDEO `run_user` honesty). This path is
+  **deferred** to when real video exists — this build implements the synthetic
+  path only.
+- Writes `temporal_eval/` (`report.json` + `report.md`). Static plots are
+  **deferred** (the synthetic metrics are small scalar tables; plotting adds no
+  signal yet). Report-only; never edits thresholds or `hdc.py`/`vsa.py`.
 
 ## Data flow (pipeline integration)
 
@@ -318,7 +326,7 @@ The build below produces a measurable prototype, not a trusted runtime.
 3. `motion.py` proposer + tests (no torch).
 4. `temporal.py` feature encoding + `TrackManager` (associate / novelty /
    lifecycle) with fixture-HV unit tests (no torch).
-5. `temporal_eval.py` synthetic accuracy + compute report; run on synthetic
+5. `temporal_eval.py` synthetic accuracy report (compute panel deferred); run on synthetic
    video.
 6. `track_video.py` / `--video` mode wiring the full loop (integration; needs
    SAM + bank).

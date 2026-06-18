@@ -60,9 +60,13 @@ def generate(scenario, seed=7, n_frames=12):
     specs = _SCENARIOS[scenario]
     schedules = [object_schedule(s, n_frames) for s in specs]
 
+    # One STABLE background for the whole clip, so frame-differencing in the
+    # motion proposer isolates the moving drones (alternating skies would make
+    # every pixel change and flood the proposer with spurious ROIs).
+    bg = sky_clear(W, H, rng) if scenario != "appearance" else sky_overcast(W, H, rng)
+
     frames, gt = [], []
     for i in range(n_frames):
-        bg = sky_clear(W, H, rng) if (i % 2 == 0) else sky_overcast(W, H, rng)
         img = Image.fromarray(bg.copy())
         per_frame = []
         for oid, sched in enumerate(schedules):

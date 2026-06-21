@@ -71,7 +71,7 @@
     <aside style="width:312px;flex:none;border-right:1px solid rgba(146,165,189,.13);background:#0C1118;overflow-y:auto;display:flex;flex-direction:column">
       <div style="padding:14px 16px 10px;border-bottom:1px solid rgba(146,165,189,.1)">
         <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Pipeline — per frame</div>
-        <div style="font-size:11.5px;color:#93A1B3;margin-top:4px;line-height:1.5">Each stage adds one layer. Toggle any layer over the frame.</div>
+        <div style="font-size:11.5px;color:#93A1B3;margin-top:4px;line-height:1.5">Stage toggles control overlays; Segmentation also selects the HDC bank input.</div>
       </div>
 
       <sc-for list="{{ stages }}" as="st" hint-placeholder-count="4">
@@ -80,7 +80,7 @@
           <div style="display:flex;align-items:center;gap:9px">
             <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:{{ st.color }};font-weight:600">{{ st.num }}</span>
             <span style="font-size:12.5px;font-weight:600;letter-spacing:.02em;flex:1">{{ st.name }}</span>
-            <button onClick="{{ st.onToggle }}" title="toggle layer" style="{{ st.toggleStyle }}">
+            <button onClick="{{ st.onToggle }}" title="{{ st.toggleTitle }}" style="{{ st.toggleStyle }}">
               <span style="width:6px;height:6px;border-radius:50%;background:{{ st.dotColor }}"></span>{{ st.toggleLabel }}
             </button>
           </div>
@@ -88,7 +88,7 @@
           <div style="display:flex;gap:8px;padding-left:19px">
             <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:4px;padding:6px 9px">
               <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">{{ st.metaLabel }}</div>
-              <div style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:{{ st.color }};margin-top:1px">{{ st.metaValue }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:{{ st.metaSize }};font-weight:600;color:{{ st.color }};margin-top:1px;line-height:1.2">{{ st.metaValue }}</div>
             </div>
             <div style="flex:1;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:4px;padding:6px 9px">
               <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;color:#5C6878">{{ st.meta2Label }}</div>
@@ -131,7 +131,7 @@
               </sc-if>
               <sc-if value="{{ layers.hdc }}" hint-placeholder-val="{{ true }}">
                 <sc-for list="{{ ov.hdc }}" as="h" hint-placeholder-count="0">
-                  <rect x="{{ h.x }}" y="{{ h.y }}" width="{{ h.w }}" height="{{ h.h }}" fill="none" stroke="{{ h.color }}" stroke-width="{{ h.sw }}"></rect>
+                  <rect x="{{ h.x }}" y="{{ h.y }}" width="{{ h.w }}" height="{{ h.h }}" fill="none" stroke="{{ h.color }}" stroke-width="{{ h.sw }}" stroke-opacity="{{ h.opacity }}" stroke-dasharray="{{ h.dash }}"></rect>
                 </sc-for>
               </sc-if>
               <sc-if value="{{ layers.track }}" hint-placeholder-val="{{ true }}">
@@ -205,12 +205,12 @@
           <div style="font-size:12.5px;font-weight:600;margin-top:2px">Candidate verdicts</div>
         </div>
         <div style="flex:1"></div>
-        <div style="font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;color:#35D07F">{{ candCountStr }}</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:{{ candCountFontSize }};font-weight:600;color:#35D07F;text-align:right;line-height:1.15">{{ candCountStr }}</div>
       </div>
 
       <div style="padding:12px 16px;display:flex;flex-direction:column;gap:11px">
         <sc-for list="{{ candidates }}" as="c" hint-placeholder-count="0">
-          <div style="background:#0A0E14;border:1px solid {{ c.border }};border-radius:6px;padding:12px 13px">
+          <div onClick="{{ c.onSelect }}" style="background:{{ c.cardBg }};border:1px solid {{ c.cardBorder }};border-radius:6px;padding:12px 13px;cursor:pointer">
             <div style="display:flex;align-items:center;gap:9px;margin-bottom:11px">
               <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.07em;color:{{ c.color }};border:1px solid {{ c.border2 }};background:{{ c.chipBg }};padding:3px 8px;border-radius:4px">{{ c.verdict }}</span>
               <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7E8B9C">{{ c.bboxLabel }}</span>
@@ -252,6 +252,72 @@
           </div>
         </sc-if>
       </div>
+
+      <!-- ===== selected-candidate inspector: effect of SAM + HDC signal ===== -->
+      <sc-if value="{{ inspector.present }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:13px 16px;border-top:1px solid rgba(146,165,189,.1)">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">
+            <span style="width:9px;height:9px;border-radius:2px;background:#59C7DB"></span>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:#5C6878;text-transform:uppercase">Effect of SAM</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <!-- WITH SAM -->
+            <div style="flex:1;background:#0A0E14;border:1px solid {{ inspector.sam.border }};border-radius:6px;padding:9px">
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.1em;color:#7E8B9C;margin-bottom:6px">WITH SAM · silhouette</div>
+              <div style="width:100%;aspect-ratio:1;background:#05070A;border:1px solid rgba(146,165,189,.12);border-radius:4px;overflow:hidden;margin-bottom:7px">
+                <img src="{{ inspector.sam.canon }}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">
+              </div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:{{ inspector.sam.color }}">{{ inspector.sam.scoreStr }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:{{ inspector.sam.color }};margin-top:1px">{{ inspector.sam.verdict }}</div>
+            </div>
+            <!-- WITHOUT SAM -->
+            <div style="flex:1;background:#0A0E14;border:1px solid {{ inspector.nosam.border }};border-radius:6px;padding:9px">
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.1em;color:#7E8B9C;margin-bottom:6px">NO SAM · filled box</div>
+              <div style="width:100%;aspect-ratio:1;background:#05070A;border:1px solid rgba(146,165,189,.12);border-radius:4px;overflow:hidden;margin-bottom:7px">
+                <img src="{{ inspector.nosam.canon }}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">
+              </div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:{{ inspector.nosam.color }}">{{ inspector.nosam.scoreStr }}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:{{ inspector.nosam.color }};margin-top:1px">{{ inspector.nosam.verdict }}</div>
+            </div>
+          </div>
+          <div style="margin-top:9px;padding:7px 10px;background:rgba(89,199,219,.06);border:1px solid rgba(89,199,219,.18);border-radius:5px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#C7D2DE">
+            {{ inspector.deltaCaption }} <span style="color:{{ inspector.deltaColor }};font-weight:600">{{ inspector.deltaStr }}</span> · {{ inspector.transition }}
+          </div>
+
+          <!-- HDC signal chain -->
+          <div style="display:flex;align-items:center;gap:9px;margin:15px 0 10px">
+            <span style="width:9px;height:9px;border-radius:2px;background:#35D07F"></span>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:#5C6878;text-transform:uppercase">HDC signal chain</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px">
+            <div style="width:44px;height:44px;flex:none;background:#05070A;border:1px solid rgba(146,165,189,.14);border-radius:4px;overflow:hidden" title="input silhouette → canonical 64×64">
+              <img src="{{ inspector.sam.canon }}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">
+            </div>
+            <span style="color:#5C6878;font-size:13px">→</span>
+            <div style="flex:1;display:flex;align-items:flex-end;gap:1px;height:44px;padding:2px 0" title="10,240-D RFF hypervector (sampled)">
+              <sc-for list="{{ inspector.hv }}" as="b" hint-placeholder-count="48">
+                <div style="flex:1;height:{{ b.h }};background:{{ b.c }};border-radius:1px"></div>
+              </sc-for>
+            </div>
+            <span style="color:#5C6878;font-size:13px">→</span>
+            <div style="width:44px;height:44px;flex:none;background:#05070A;border:1px solid rgba(53,208,127,.3);border-radius:4px;overflow:hidden" title="best-match bank view (canonical)">
+              <img src="{{ inspector.matched }}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:8px;color:#5C6878;margin-top:5px;letter-spacing:.04em">
+            <span>silhouette</span><span>10,240-D hypervector</span><span>bank match</span>
+          </div>
+          <div style="font-size:10.5px;color:#7E8B9C;line-height:1.5;margin-top:8px">Matched view: {{ inspector.poseLabel }} · cosine <span style="color:#C7D2DE;font-family:'IBM Plex Mono',monospace">{{ inspector.scoreStr }}</span> against 3,744 bank silhouettes.</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ inspector.absent }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:13px 16px;border-top:1px solid rgba(146,165,189,.1)">
+          <div style="background:#0A0E14;border:1px dashed rgba(146,165,189,.18);border-radius:6px;padding:16px 14px;text-align:center;font-size:11px;color:#7E8B9C;line-height:1.5">
+            <sc-if value="{{ inspector.pending }}" hint-placeholder-val="{{ true }}"><span>Loading SAM A/B + HDC signal for this scene…</span></sc-if>
+            <sc-if value="{{ inspector.notPending }}" hint-placeholder-val="{{ false }}"><span>No HDC breakdown available for this candidate.</span></sc-if>
+          </div>
+        </div>
+      </sc-if>
 
       <!-- tracking summary -->
       <div style="margin-top:14px;padding:13px 16px;border-top:1px solid rgba(146,165,189,.1)">
@@ -438,9 +504,12 @@ class Component extends DCLogic {
     status: 'connecting',      // connecting | live | standby
     device: '—',
     layers: { motion: true, sam: true, hdc: true, track: true },
+    bankInputMode: 'sam',      // sam = silhouette mask, box = filled ROI mask
     sceneIdx: 0,
     playing: false,
     selPose: { yaw: 45, pitch: 30 },
+    selCand: 0,                // selected candidate -> drives the inspector
+    explainCache: {},          // scene name -> precomputed explain blocks
     // live mode
     liveFrames: null,          // array of processed frames {img,w,h,motion,sam,hdc,tracks,confirmed,tentative}
     frameIdx: 0,
@@ -497,7 +566,23 @@ class Component extends DCLogic {
     return C;
   }
 
-  componentDidMount() { this.connect(); }
+  componentDidMount() {
+    this.connect();
+    this.loadExplain(this.cfg().scenes[this.state.sceneIdx].name);
+  }
+
+  // precomputed per-candidate explain for a demo scene (instant; no live SAM)
+  loadExplain(name) {
+    if (!name) return;
+    const cache = this.state.explainCache || {};
+    this._explainInflight = this._explainInflight || {};
+    if (cache[name] || this._explainInflight[name]) return;
+    this._explainInflight[name] = true;
+    fetch('assets/explain/' + name + '.json')
+      .then(r => r.ok ? r.json() : {})
+      .then(j => this.setState({ explainCache: { ...(this.state.explainCache || {}), [name]: j || {} } }))
+      .catch(() => this.setState({ explainCache: { ...(this.state.explainCache || {}), [name]: {} } }));
+  }
 
   async connect() {
     this.setState({ status: 'connecting' });
@@ -518,14 +603,28 @@ class Component extends DCLogic {
   pitchFile(p){ return p>=0 ? 'p'+this.pad3(p) : 'p-'+this.pad3(-p); }
   poseThumb(yaw,pitch){ return 'assets/sil/r_y'+this.pad3(yaw)+'_'+this.pitchFile(pitch)+'.png'; }
 
-  verdictOf(s){ const C=this.cfg(); return s>=C.strict?'MATCH_STRICT':s>=C.loose?'MATCH_LOOSE':'REJECT'; }
+  scoreNum(s){ const n=Number(s); return Number.isFinite(n)?n:0; }
+  verdictOf(s){ const C=this.cfg(); const n=this.scoreNum(s); return n>=C.strict?'MATCH_STRICT':n>=C.loose?'MATCH_LOOSE':'REJECT'; }
+  verdictLabel(v){ return v==='MATCH_STRICT'?'STRICT':v==='MATCH_LOOSE'?'LOOSE':'REJECT'; }
   colorOf(v){ return v==='MATCH_STRICT'?'#35D07F':v==='MATCH_LOOSE'?'#F2A93C':'#6E7A8A'; }
+  rgbOf(v){ return v==='MATCH_STRICT'?'53,208,127':v==='MATCH_LOOSE'?'242,169,60':'110,122,138'; }
+  // Bank-input seam: add an "otsu" branch here later; box uses explain.no_sam.
+  effectiveCandidate(c,mode){
+    c=c||{};
+    const ex=c.explain||null, sam=ex&&ex.sam?ex.sam:null, box=ex&&ex.no_sam?ex.no_sam:null;
+    const src=(mode==='box' && box) ? box : (sam||null);
+    const fallbackScore=this.scoreNum(c.score);
+    const score=src&&src.score!=null ? this.scoreNum(src.score) : fallbackScore;
+    const verdict=(src&&src.verdict) || c.verdict || this.verdictOf(score);
+    return {score, verdict, pose:(src&&src.pose)||c.pose||null, source:src};
+  }
 
   // transport
   nFrames(){ return this.state.status==='live' && this.state.liveFrames ? this.state.liveFrames.length : this.cfg().scenes.length; }
   curIdx(){ return this.state.status==='live' && this.state.liveFrames ? this.state.frameIdx : this.state.sceneIdx; }
   setIdx(i){ const n=this.nFrames(); const k=((i%n)+n)%n;
-    if(this.state.status==='live' && this.state.liveFrames) this.setState({frameIdx:k}); else this.setState({sceneIdx:k}); }
+    if(this.state.status==='live' && this.state.liveFrames){ this.setState({frameIdx:k, selCand:0}); }
+    else { this.setState({sceneIdx:k, selCand:0}); this.loadExplain(this.cfg().scenes[k].name); } }
   nextFrame(){ this.setIdx(this.curIdx()+1); }
   prevFrame(){ this.setIdx(this.curIdx()-1); }
   togglePlay(){
@@ -535,7 +634,12 @@ class Component extends DCLogic {
   }
   componentWillUnmount(){ clearInterval(this._timer); }
 
-  toggleLayer(k){ const L={...this.state.layers}; L[k]=!L[k]; this.setState({layers:L}); }
+  toggleLayer(k){
+    const L={...this.state.layers}; L[k]=!L[k];
+    const next={layers:L};
+    if(k==='sam') next.bankInputMode=L.sam?'sam':'box';
+    this.setState(next);
+  }
 
   // ---- live video processing ----
   async onVideo(e){
@@ -576,7 +680,7 @@ class Component extends DCLogic {
         this.setState({liveFrames:[...frames]});
       }
       URL.revokeObjectURL(url);
-      this.setState({processing:false, procMsg:'', frameIdx:0});
+      this.setState({processing:false, procMsg:'', frameIdx:0, selCand:0});
     }catch(err){ this.setState({processing:false, procMsg:'Could not process video.'}); }
   }
 
@@ -584,13 +688,13 @@ class Component extends DCLogic {
     res = res||{};
     const segs=(res.segments||[]).map(s=>{
       const v=s.verdict||this.verdictOf(s.score||0);
-      return {bbox:s.bbox, poly:s.polygon?s.polygon.map(p=>p.join(',')).join(' '):'', score:s.score, verdict:v, pose:s.pose};
+      return {bbox:s.bbox, poly:s.polygon?s.polygon.map(p=>p.join(',')).join(' '):'', score:s.score, verdict:v, pose:s.pose, explain:s.explain};
     });
     return {
       img, w:res.width||w, h:res.height||h,
       motion:(res.motion||[]).map(b=>({x:b[0],y:b[1],w:b[2],h:b[3]})),
       sam:segs.filter(s=>s.poly).map(s=>({poly:s.poly})),
-      hdc:segs.filter(s=>s.verdict!=='REJECT').map(s=>({x:s.bbox[0],y:s.bbox[1],w:s.bbox[2],h:s.bbox[3],color:this.colorOf(s.verdict),sw:3})),
+      hdc:segs.map(s=>({x:s.bbox[0],y:s.bbox[1],w:s.bbox[2],h:s.bbox[3],color:this.colorOf(s.verdict),sw:s.verdict==='REJECT'?1.5:3,opacity:s.verdict==='REJECT'?'.42':'1',dash:s.verdict==='REJECT'?'4 4':'0'})),
       tracks:(res.tracks||[]).map(t=>({path:(t.path||[]).map(p=>p.join(',')).join(' '),color:t.state==='confirmed'?'#35D07F':'#9AA7B6',dash:t.state==='confirmed'?'0':'5 4',state:t.state,id:t.id})),
       confirmed:(res.tracks||[]).filter(t=>t.state==='confirmed').length,
       tentative:(res.tracks||[]).filter(t=>t.state==='tentative').length,
@@ -605,6 +709,24 @@ class Component extends DCLogic {
     const idx = this.curIdx();
     const scene = C.scenes[Math.min(S.sceneIdx, C.scenes.length-1)];
     const cf = live ? S.liveFrames[Math.min(idx, S.liveFrames.length-1)] : null;
+    const bankInputMode = S.bankInputMode || 'sam';
+    const boxBankMode = bankInputMode === 'box';
+    const parseBox = (str)=>{ const m=/(-?\d+)\s*,\s*(-?\d+)\s+(\d+)\D+(\d+)/.exec(str||'');
+      return m?{x:+m[1],y:+m[2],w:+m[3],h:+m[4]}:null; };
+    const sceneExplain = ((S.explainCache||{})[scene.name]) || null;
+    const auditedCands = live
+      ? (cf.segs||[]).map(s=>{ const b=s.bbox||[0,0,0,0];
+          return {score:s.score,bbox:(b[0]+','+b[1]+' '+b[2]+'×'+b[3]),bboxArr:b,pose:s.pose,verdict:s.verdict,explain:s.explain}; })
+      : (scene.cands||[]).slice().map(c=>{ const b=parseBox(c.bbox);
+          return {score:c.score,bbox:c.bbox,bboxArr:b?[b.x,b.y,b.w,b.h]:null,pose:c.pose,verdict:c.verdict||this.verdictOf(c.score),explain:sceneExplain?sceneExplain[c.bbox]:null}; });
+    const scoredCands = auditedCands.map(c=>{
+      const eff=this.effectiveCandidate(c, bankInputMode);
+      return {...c, effScore:eff.score, effVerdict:eff.verdict, effPose:eff.pose, effSource:eff.source};
+    });
+    const acceptedCands = scoredCands.filter(c=>c.effVerdict!=='REJECT');
+    const rawCands = (boxBankMode ? scoredCands : acceptedCands).slice().sort((a,b)=>b.effScore-a.effScore);
+    const auditedN = scoredCands.length;
+    const acceptedN = acceptedCands.length;
 
     // ----- tabs / status -----
     const tabBase='font-family:\'IBM Plex Sans\',sans-serif;font-size:11px;font-weight:600;letter-spacing:.05em;padding:6px 14px;border:none;border-radius:4px;cursor:pointer;';
@@ -619,15 +741,17 @@ class Component extends DCLogic {
 
     // ----- stage rail -----
     const L=S.layers;
-    const liveCount=(arr)=> live ? arr : null;
     const motionN = live ? cf.motion.length : null;
     const samN = live ? cf.sam.length : null;
-    const hdcN = live ? cf.segs.filter(s=>s.verdict!=='REJECT').length : (scene.cands?scene.cands.length:0);
+    const hdcCountStr = boxBankMode ? (acceptedN+' accepted / '+auditedN+' audited') : String(acceptedN);
+    const hdcMetaSize = boxBankMode ? '10.5px' : '14px';
     const tr = C.trackRun[Math.min(idx,C.trackRun.length-1)];
     const toggleStyleFor=(on,color)=>'display:flex;align-items:center;gap:6px;font-family:\'IBM Plex Mono\',monospace;font-size:9px;font-weight:600;letter-spacing:.06em;padding:3px 8px;border-radius:4px;cursor:pointer;border:1px solid '+(on?color:'rgba(146,165,189,.2)')+';background:'+(on?'rgba(89,199,219,.0)':'transparent')+';color:'+(on?color:'#5C6878')+';';
     const mkStage=(num,key,name,color,desc,mLabel,mVal,m2Label,m2Val)=>({
       num,name,color,desc,
       metaLabel:mLabel,metaValue:mVal,meta2Label:m2Label,meta2Value:m2Val,
+      metaSize:(key==='hdc'?hdcMetaSize:'14px'),
+      toggleTitle:key==='sam'?'toggle HDC bank input':'toggle layer',
       onToggle:()=>this.toggleLayer(key),
       toggleStyle:toggleStyleFor(L[key],color),
       toggleLabel:L[key]?'ON':'OFF',
@@ -638,9 +762,9 @@ class Component extends DCLogic {
       mkStage('01','motion','Motion',  '#5BA8FF','Frame-difference vs a running background flags changed regions as candidate boxes.',
         'ROIs', motionN==null?dash:String(motionN), 'cost','~1ms'),
       mkStage('02','sam','Segmentation','#B98BFF','Segment Anything turns the frame into class-agnostic silhouette masks.',
-        'SEGMENTS', samN==null?dash:String(samN), 'model','ViT-B'),
-      mkStage('03','hdc','HDC match','#35D07F','Each silhouette is scored against the memory bank — strict / loose / reject.',
-        'CANDIDATES', String(hdcN), 'bank','3,744'),
+        'SEGMENTS', samN==null?dash:String(samN), 'bank input',boxBankMode?'BOX':'SAM'),
+      mkStage('03','hdc','HDC match','#35D07F',boxBankMode?'Each filled ROI box is scored against the memory bank — strict / loose / reject.':'Each silhouette is scored against the memory bank — strict / loose / reject.',
+        'CANDIDATES', hdcCountStr, 'bank','3,744'),
       mkStage('04','track','Tracking','#E7EDF4','Matches associate across frames; tracks promote tentative → confirmed.',
         'CONFIRMED', live?String(cf.confirmed):String(tr.confirmed), 'tracks', live?String(cf.tracks?cf.tracks.length:(cf.confirmed+cf.tentative)):String(tr.tracks))
     ];
@@ -648,17 +772,15 @@ class Component extends DCLogic {
     // ----- viewport -----
     const frameImg = live ? cf.img : scene.img;
     const frameImgFilter = live ? '' : 'filter:saturate(.96) brightness(.96)';
-    // demo scenes carry verified candidate boxes as "x,y w×h" strings — draw
-    // them on the image so the verified detections are spatial, not rail-only.
-    const parseBox = (str)=>{ const m=/(-?\d+)\s*,\s*(-?\d+)\s+(\d+)\D+(\d+)/.exec(str||'');
-      return m?{x:+m[1],y:+m[2],w:+m[3],h:+m[4]}:null; };
-    const demoHdc = live ? [] : (scene.cands||[]).map(c=>{ const b=parseBox(c.bbox);
-      if(!b) return null; const col=this.colorOf(this.verdictOf(c.score));
-      return {x:b.x,y:b.y,w:b.w,h:b.h,color:col,sw:3}; }).filter(Boolean);
+    const hdcOverlay = (boxBankMode ? scoredCands : acceptedCands).map(c=>{
+      const b=c.bboxArr; if(!b) return null;
+      const isReject=c.effVerdict==='REJECT';
+      return {x:b[0],y:b[1],w:b[2],h:b[3],color:this.colorOf(c.effVerdict),sw:isReject?1.5:3,opacity:isReject?'.42':'1',dash:isReject?'4 4':'0'};
+    }).filter(Boolean);
 
-    const hasOverlay = live || demoHdc.length>0;
+    const hasOverlay = live || hdcOverlay.length>0;
     const overlayViewBox = live ? ('0 0 '+cf.w+' '+cf.h) : '0 0 1280 720';
-    const ov = live ? cf : {motion:[],sam:[],hdc:demoHdc,tracks:[]};
+    const ov = live ? {...cf, hdc:hdcOverlay} : {motion:[],sam:[],hdc:hdcOverlay,tracks:[]};
     const frameSourceLabel = live ? 'SRC · UPLOADED VIDEO' : ('SRC · DEMO SCENE — '+scene.name);
     const frameDimLabel = live ? (cf.w+' × '+cf.h+' px') : (scene.w+' × '+scene.h+' px');
     const frameCaption = live ? ('Frame '+(idx+1)+' — '+cf.confirmed+' confirmed, '+cf.tentative+' tentative track(s).') : scene.caption;
@@ -668,30 +790,66 @@ class Component extends DCLogic {
     const frameNoStr = (idx+1)+' / '+this.nFrames();
 
     // ----- candidates (right rail) -----
-    const rawCands = live
-      ? cf.segs.filter(s=>s.verdict!=='REJECT').sort((a,b)=>b.score-a.score)
-            .map(s=>({score:s.score,bbox:(s.bbox[0]+','+s.bbox[1]+' '+s.bbox[2]+'×'+s.bbox[3]),pose:s.pose}))
-      : (scene.cands||[]).slice().sort((a,b)=>b.score-a.score);
+    const selCand = Math.max(0, Math.min(S.selCand||0, Math.max(0, rawCands.length-1)));
     const gauge=(s)=>{ const pct=Math.max(0,Math.min(1,(s-0.2)/0.8))*100; return pct.toFixed(1)+'%'; };
-    const candidates = rawCands.map(c=>{
-      const v=this.verdictOf(c.score); const color=this.colorOf(v);
-      const hasPose = !!(c.pose && c.pose.length===3);
+    const candidates = rawCands.map((c,i)=>{
+      const v=c.effVerdict||this.verdictOf(c.effScore); const color=this.colorOf(v); const rgb=this.rgbOf(v);
+      const pose=c.effPose||c.pose; const hasPose = !!(pose && pose.length===3);
       let poseLabel='from live match', poseThumb='';
-      if(hasPose){ const[y,p,r]=c.pose; poseLabel='yaw '+Math.round(y)+'° · pitch '+Math.round(p)+'° · roll '+Math.round(r)+'°';
+      if(hasPose){ const[y,p,r]=pose; poseLabel='yaw '+Math.round(y)+'° · pitch '+Math.round(p)+'° · roll '+Math.round(r)+'°';
         poseThumb=this.poseThumb(Math.round(y/45)*45%360, Math.max(-90,Math.min(90,Math.round(p/30)*30))); }
+      const isSel = i===selCand;
       return {
-        verdict: v==='MATCH_STRICT'?'STRICT':v==='MATCH_LOOSE'?'LOOSE':'REJECT',
-        color, border:'rgba('+(v==='MATCH_STRICT'?'53,208,127':v==='MATCH_LOOSE'?'242,169,60':'110,122,138')+',.35)',
-        border2:'rgba('+(v==='MATCH_STRICT'?'53,208,127':'242,169,60')+',.5)',
-        chipBg:'rgba('+(v==='MATCH_STRICT'?'53,208,127':'242,169,60')+',.1)',
-        scoreStr:c.score.toFixed(3), bboxLabel:c.bbox,
-        fillPct:gauge(c.score), dotPct:gauge(c.score),
-        hasPose, noPose:!hasPose, poseThumb, poseLabel
+        verdict: this.verdictLabel(v),
+        color, border:'rgba('+rgb+',.35)',
+        border2:'rgba('+rgb+',.5)',
+        chipBg:'rgba('+rgb+',.1)',
+        scoreStr:this.scoreNum(c.effScore).toFixed(3), bboxLabel:c.bbox,
+        fillPct:gauge(c.effScore), dotPct:gauge(c.effScore),
+        hasPose, noPose:!hasPose, poseThumb, poseLabel,
+        onSelect:()=>this.setState({selCand:i}),
+        cardBg: isSel?'rgba(89,199,219,.07)':'#0A0E14',
+        cardBorder: isSel?'#59C7DB':('rgba('+rgb+',.22)')
       };
     });
     const noCandidates = candidates.length===0;
-    const rejectNote = live ? 'All segments below loose this frame.' : (scene.rejects||'No targets in this frame.');
-    const candCountStr = String(candidates.length);
+    const rejectNote = boxBankMode ? 'No candidates audited for this frame.' : (live ? 'All segments below loose this frame.' : (scene.rejects||'No targets in this frame.'));
+    const candCountStr = boxBankMode ? hdcCountStr : String(candidates.length);
+    const candCountFontSize = boxBankMode ? '11px' : '20px';
+
+    // ----- selected-candidate inspector: SAM A/B + HDC signal chain -----
+    let explainBlk = null;
+    if (candidates.length){
+      explainBlk = (rawCands[selCand]||{}).explain || null;
+    }
+    let inspector={present:false, absent:false, pending:false, notPending:false};
+    if (explainBlk && explainBlk.sam){
+      const sam=explainBlk.sam, ns=explainBlk.no_sam||{};
+      const samScore=this.scoreNum(sam.score), nss=(ns.score!=null?this.scoreNum(ns.score):0);
+      const samVerdict=sam.verdict||this.verdictOf(samScore), nsVerdict=ns.verdict||this.verdictOf(nss);
+      const delta=(explainBlk.delta_score!=null?this.scoreNum(explainBlk.delta_score):(samScore-nss));
+      const deltaStr=(delta>=0?'+':'')+delta.toFixed(3);
+      const hvv=sam.hv_preview||[]; const mx=Math.max(1e-6,...hvv.map(x=>Math.abs(x)));
+      const hv=hvv.map(x=>({h:(6+Math.abs(x)/mx*94).toFixed(0)+'%', c:x>=0?'#59C7DB':'rgba(146,165,189,.45)'}));
+      const py=sam.pose||[0,0,0];
+      inspector={
+        present:true, absent:false, pending:false,
+        sam:{canon:sam.canonical_png||'', scoreStr:samScore.toFixed(3), verdict:this.verdictLabel(samVerdict),
+             color:this.colorOf(samVerdict), border:'rgba('+this.rgbOf(samVerdict)+',.45)'},
+        nosam:{canon:ns.canonical_png||'', scoreStr:nss.toFixed(3), verdict:this.verdictLabel(nsVerdict),
+               color:this.colorOf(nsVerdict), border:'rgba('+this.rgbOf(nsVerdict)+',.45)'},
+        deltaStr,
+        deltaCaption:delta>0?'clean silhouette lifts cosine':(delta<0?'box scored higher':'same cosine score'),
+        deltaColor:delta>0?'#35D07F':(delta<0?'#F2A93C':'#C7D2DE'),
+        transition: this.verdictLabel(nsVerdict)+' → '+this.verdictLabel(samVerdict),
+        matched: sam.matched_png||'', hv,
+        poseLabel:'yaw '+Math.round(py[0])+'° · pitch '+Math.round(py[1])+'° · roll '+Math.round(py[2])+'°',
+        scoreStr: samScore.toFixed(3)
+      };
+    } else if (candidates.length){
+      const pend = !live && !((S.explainCache||{})[scene.name]);
+      inspector={present:false, absent:true, pending:pend, notPending:!pend};
+    }
 
     // tracking summary
     const confirmedStr = live ? String(cf.confirmed) : String(tr.confirmed);
@@ -776,8 +934,9 @@ class Component extends DCLogic {
       prevFrame:()=>this.prevFrame(), nextFrame:()=>this.nextFrame(), togglePlay:()=>this.togglePlay(),
       playIcon:S.playing?'❚❚':'▶', frameNoStr, onVideo:(e)=>this.onVideo(e),
       timeline,
-      // candidates
-      candidates, noCandidates, rejectNote, candCountStr, confirmedStr, tentativeStr,
+      // candidates + inspector
+      candidates, noCandidates, rejectNote, candCountStr, candCountFontSize, confirmedStr, tentativeStr,
+      inspector,
       // bank
       airframes, yawHeaders, poseRows, rollCells, scoreDots
     };

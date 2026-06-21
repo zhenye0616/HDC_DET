@@ -18,39 +18,173 @@ Endpoints
   POST /api/track/start           -> {session}
   POST /api/track/frame (image)   -> motion + segments + live tracks for one frame
 """
+import base64
+import csv
 import io
 import os
+import queue
+import shutil
+import tempfile
+import threading
+import time
 import uuid
 
 import numpy as np
-import torch
 from PIL import Image
-from fastapi import FastAPI, UploadFile, Form, File
+from fastapi import FastAPI, UploadFile, Form, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-CONSOLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "console")
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONSOLE = os.path.join(HERE, "console")
+RENDERS = os.path.join(HERE, "renders")
 
 import detect  # noqa: F401  (applies the SAM-on-MPS float64 monkeypatch + build_sam)
-from hdc import Bank, STRICT_THRESHOLD, LOOSE_THRESHOLD, CANON, DIM, GAMMA
+from hdc import (Bank, normalize_mask, STRICT_THRESHOLD, LOOSE_THRESHOLD,
+                 CANON, DIM, GAMMA)
 from motion import MotionProposer
 from temporal import TrackManager, TemporalDetection
 from evalcore import MIN_AREA, MAX_FRAC
+from annotate import render_frame
+from framesource import (frames_from_dir, frames_from_video, sampled_indices,
+                         sorted_image_paths, video_info)
+from pipeline import process_sequence
+from trackio import _mask_polygon, serialize_frame
 
-DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
+DEVICE = detect.pick_device()
+GEN_LOCK = threading.Lock()
 
 print(f"[server] loading bank + SAM (device={DEVICE}) ...")
-BANK = Bank.load("bank.npz")
-# lenient SAM defaults are friendlier for fog / low-contrast / small targets
-GEN = detect.build_sam(DEVICE, pred_iou=0.86, stability=0.9)
+if os.environ.get("HDC_DET_LIGHT_IMPORT") == "1":
+    BANK = None
+    SAM_MODEL = None
+    GEN = None
+else:
+    BANK = Bank.load("bank.npz")
+    SAM_MODEL = detect.build_sam_model(DEVICE)
+    # lenient SAM defaults are friendlier for fog / low-contrast / small targets
+    GEN = detect.make_mask_generator(SAM_MODEL, pred_iou=0.86, stability=0.9)
 print("[server] ready -> http://127.0.0.1:7799")
+
+# ---- HDC "explain" plumbing: make the shape->number signal chain legible ----
+def _load_pose2file():
+    """(yaw,pitch,roll) -> render filename, from renders/manifest.csv. Poses
+    are unique on the grid, so this is a clean bijection regardless of the
+    empty-mask skips in build_bank.py (which is why we key on pose, not index)."""
+    m, path = {}, os.path.join(RENDERS, "manifest.csv")
+    if not os.path.exists(path):
+        return m
+    with open(path) as f:
+        for r in csv.DictReader(f):
+            m[(round(float(r["yaw_deg"])), round(float(r["pitch_deg"])),
+               round(float(r["roll_deg"])))] = r["filename"]
+    return m
+
+
+POSE2FILE = _load_pose2file()
+_CANON_CACHE = {}   # render filename -> (CANON,CANON) bool canonical bitmap
+
+
+def _verdict(score):
+    if score >= STRICT_THRESHOLD:
+        return "MATCH_STRICT"
+    if score >= LOOSE_THRESHOLD:
+        return "MATCH_LOOSE"
+    return "REJECT"
+
+
+def _bitmap_png_url(bitmap):
+    """(CANON,CANON) bool -> light-on-transparent PNG data URL for the console."""
+    rgba = np.zeros((CANON, CANON, 4), np.uint8)
+    rgba[bitmap] = (201, 212, 227, 255)
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _canonical_bitmap(mask):
+    """normalize_mask's 64x64 binary canvas (pre-L2) as bool, or None."""
+    v = normalize_mask(mask)
+    return None if v is None else (v.reshape(CANON, CANON) > 0)
+
+
+def _matched_canonical(pose):
+    """(CANON,CANON) bool of the bank render at `pose`, via renders/. Cached."""
+    fn = POSE2FILE.get((round(float(pose[0])), round(float(pose[1])),
+                        round(float(pose[2]))))
+    if fn is None:
+        return None
+    if fn not in _CANON_CACHE:
+        alpha = np.asarray(Image.open(os.path.join(RENDERS, fn))
+                           .getchannel("A")) > 127
+        _CANON_CACHE[fn] = _canonical_bitmap(alpha)
+    return _CANON_CACHE[fn]
+
+
+def explain_mask(mask):
+    """Run the SHARED HDC path (normalize_mask -> RFF encode -> cosine vs bank)
+    on one mask and return a legible breakdown: score/verdict/pose/bank_index,
+    the input canonical 64x64 (data URL), the matched bank canonical (data URL),
+    and a sampled hypervector preview. None for an empty mask."""
+    v = normalize_mask(mask)
+    if v is None:
+        return None
+    h = BANK.encoder.encode(v)[0]                      # (DIM,) unit hypervector
+    sims = BANK.M @ h
+    i = int(np.argmax(sims))
+    score = float(sims[i])
+    matched = _matched_canonical(BANK.poses[i])
+    step = max(1, DIM // 48)
+    return {
+        "score": round(score, 4), "verdict": _verdict(score),
+        "pose": [round(float(p), 1) for p in BANK.poses[i]], "bank_index": i,
+        "canonical_png": _bitmap_png_url(v.reshape(CANON, CANON) > 0),
+        "matched_png": None if matched is None else _bitmap_png_url(matched),
+        "hv_preview": [round(float(x), 4) for x in h[::step][:48]],
+    }
+
+
+def _filled_roi_mask(bbox, shape):
+    """No-SAM baseline: the bbox as a solid rectangle mask over the SAME region
+    (no segmentation). shape = (H, W)."""
+    # seam: add an "otsu" input mode here later without changing explain JSON.
+    x, y, w, h = bbox
+    m = np.zeros(shape, dtype=bool)
+    m[max(0, y):y + h, max(0, x):x + w] = True
+    return m
+
+
+def _explain_ab(seg_mask, bbox, shape):
+    """SAM vs no-SAM (filled ROI) A/B, both through the identical HDC path."""
+    sam = explain_mask(seg_mask)
+    nosam = explain_mask(_filled_roi_mask(bbox, shape))
+    if nosam is not None:
+        nosam = dict(nosam, mode="filled_roi")
+    delta = None if not (sam and nosam) else round(sam["score"] - nosam["score"], 4)
+    return {"sam": sam, "no_sam": nosam, "delta_score": delta}
+
 
 app = FastAPI(title="SILHOUETTE-MATCH backend")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                    allow_headers=["*"])
 
 SESSIONS = {}   # session id -> {"motion","tracker","history","frame"}
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+JOB_QUEUE = queue.Queue()
+MAX_QUEUED_JOBS = int(os.environ.get("HDC_DET_MAX_QUEUED_JOBS", "4"))
+MAX_RETAINED_JOBS = int(os.environ.get("HDC_DET_MAX_RETAINED_JOBS", "10"))
+VIDEO_ROOT = os.environ.get(
+    "HDC_DET_VIDEO_ROOT",
+    os.path.join(tempfile.gettempdir(), "hdc_det_video_jobs"),
+)
+FRAMES_DIR_ALLOWLIST = [
+    os.path.realpath(p)
+    for p in os.environ.get("HDC_DET_FRAMES_DIR_ROOTS", "").split(os.pathsep)
+    if p
+]
+os.makedirs(VIDEO_ROOT, exist_ok=True)
 
 
 def _read_image(upload_bytes):
@@ -58,39 +192,163 @@ def _read_image(upload_bytes):
     return np.asarray(img), img.size  # (H,W,3), (W,H)
 
 
-def _mask_polygon(mask, max_pts=48):
-    """Boundary polygon for a boolean mask. Uses cv2 if present, else a coarse
-    column-extent hull as a graceful fallback. Returns [[x,y],...] (downsampled)."""
+def _job_summary(job):
+    src = job["source"]
+    return {
+        "job_id": job["job_id"],
+        "status": job["status"],
+        "created": job["created"],
+        # contract: list/status `source` is a string ("video"|"frames_dir");
+        # the full {type, ...} object lives only in the /run header.
+        "source": src.get("type", "video") if isinstance(src, dict) else src,
+        "total_frames": job.get("total_frames"),
+        "processed_frames": job.get("processed_frames", 0),
+    }
+
+
+def _active_or_queued_count():
+    return sum(1 for j in JOBS.values()
+               if j["status"] in ("queued", "running"))
+
+
+def _allowed_frames_dir(path):
+    if not FRAMES_DIR_ALLOWLIST:
+        return False
+    real = os.path.realpath(path)
+    for root in FRAMES_DIR_ALLOWLIST:
+        if real == root or real.startswith(root + os.sep):
+            return True
+    return False
+
+
+def _delete_path(path):
+    if not path:
+        return
+    if os.path.isdir(path):
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+
+
+def _evict_finished_jobs():
+    to_delete = []
+    with JOBS_LOCK:
+        finished = [j for j in JOBS.values()
+                    if j["status"] in ("done", "error")]
+        finished.sort(key=lambda j: j["created"])
+        extra = max(0, len(finished) - MAX_RETAINED_JOBS)
+        for job in finished[:extra]:
+            JOBS.pop(job["job_id"], None)
+            to_delete.append(job.get("dir"))
+            to_delete.append(job.get("upload_path"))
+    for path in to_delete:
+        _delete_path(path)
+
+
+def _estimate_total(job):
+    p = job["params"]
+    if job["source"]["type"] == "frames_dir":
+        return len(sorted_image_paths(job["source"]["path"]))
+    info = video_info(job["upload_path"])
+    return len(sampled_indices(info["frame_count"], info["fps"] or 1.0,
+                               fps=p.get("fps"), start=p.get("start"),
+                               end=p.get("end"),
+                               max_frames=p.get("max_frames")))
+
+
+def _job_frames(job):
+    p = job["params"]
+    if job["source"]["type"] == "frames_dir":
+        return frames_from_dir(job["source"]["path"],
+                               max_long_side=p["max_long_side"])
+    return frames_from_video(job["upload_path"], fps=p.get("fps"),
+                             start=p.get("start"), end=p.get("end"),
+                             max_frames=p.get("max_frames"),
+                             max_long_side=p["max_long_side"])
+
+
+def _set_job(job_id, **fields):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if job is not None:
+            job.update(fields)
+
+
+def _run_video_job(job_id):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            return
+        job["status"] = "running"
+    rows = []
     try:
-        import cv2
-        m = (mask.astype(np.uint8)) * 255
-        cnts, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not cnts:
-            return []
-        c = max(cnts, key=cv2.contourArea)
-        eps = 0.01 * cv2.arcLength(c, True)
-        c = cv2.approxPolyDP(c, eps, True).reshape(-1, 2)
-        if len(c) > max_pts:
-            c = c[:: max(1, len(c) // max_pts)]
-        return [[int(x), int(y)] for x, y in c]
-    except Exception:
-        ys, xs = np.nonzero(mask)
-        if len(ys) == 0:
-            return []
-        x0, x1, y0, y1 = int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())
-        top, bot = [], []
-        step = max(1, (x1 - x0) // max_pts)
-        for x in range(x0, x1 + 1, step):
-            col = np.nonzero(mask[:, x])[0]
-            if len(col):
-                top.append([x, int(col.min())])
-                bot.append([x, int(col.max())])
-        return top + bot[::-1]
+        total = _estimate_total(job)
+        _set_job(job_id, total_frames=total)
+        os.makedirs(os.path.join(job["dir"], "frames"), exist_ok=True)
+        gen = detect.make_mask_generator(
+            SAM_MODEL, pred_iou=job["params"]["pred_iou"],
+            stability=job["params"]["stability"])
+        frames = _job_frames(job)
+
+        def on_frame(index, frame_rgb, motion_boxes, seg_records, tracks, history):
+            h, w = frame_rgb.shape[:2]
+            frame_no = len(rows)
+            img = render_frame(frame_rgb, motion_boxes, seg_records, tracks, history)
+            img.save(os.path.join(job["dir"], "frames", f"{frame_no:04d}.png"))
+            rows.append(serialize_frame(index, motion_boxes, seg_records,
+                                        tracks, history))
+            _set_job(job_id, processed_frames=len(rows), width=w, height=h)
+
+        process_sequence(frames, gen, BANK, on_frame=on_frame,
+                         generate_lock=GEN_LOCK)
+        width = height = None
+        with JOBS_LOCK:
+            current = JOBS.get(job_id, {})
+            width, height = current.get("width"), current.get("height")
+        run = {
+            "header": {
+                "source": job["source"],
+                "frame_count": len(rows),
+                "width": width,
+                "height": height,
+                "sam": {"pred_iou": job["params"]["pred_iou"],
+                        "stability": job["params"]["stability"]},
+                "device": DEVICE,
+            },
+            "frames": rows,
+        }
+        with open(os.path.join(job["dir"], "run.json"), "w") as f:
+            import json
+            json.dump(run, f, indent=1)
+        _set_job(job_id, status="done", processed_frames=len(rows),
+                 total_frames=len(rows))
+    except Exception as e:
+        _set_job(job_id, status="error", error=str(e))
+    finally:
+        _delete_path(job.get("upload_path"))
+        _evict_finished_jobs()
+
+
+def _worker_loop():
+    while True:
+        job_id = JOB_QUEUE.get()
+        try:
+            _run_video_job(job_id)
+        finally:
+            JOB_QUEUE.task_done()
+
+
+WORKER = threading.Thread(target=_worker_loop, daemon=True)
+WORKER.start()
 
 
 def _segments(arr):
     """Real SAM -> HDC for every qualifying segment of one frame."""
-    masks = GEN.generate(arr)
+    with GEN_LOCK:
+        masks = GEN.generate(arr)
     fa = arr.shape[0] * arr.shape[1]
     out = []
     for m in masks:
@@ -102,11 +360,14 @@ def _segments(arr):
             continue
         score, verdict, pose = q
         x, y, w, h = [int(v) for v in m["bbox"]]
+        explain = None if verdict == "REJECT" else _explain_ab(
+            m["segmentation"], (x, y, w, h), arr.shape[:2])
         out.append({
             "bbox": [x, y, w, h], "area": area,
             "score": round(float(score), 4), "verdict": verdict,
             "pose": [round(float(p), 1) for p in pose],
             "polygon": _mask_polygon(m["segmentation"]),
+            "explain": explain,
         })
     out.sort(key=lambda r: -r["score"])
     return out
@@ -190,9 +451,162 @@ async def track_frame(frame: UploadFile = File(...),
     })
 
 
+@app.post("/api/video/jobs")
+async def create_video_job(video: UploadFile = File(None),
+                           frames_dir: str = Form(None),
+                           fps: float = Form(None),
+                           max_long_side: int = Form(1024),
+                           pred_iou: float = Form(0.86),
+                           stability: float = Form(0.9),
+                           max_frames: int = Form(None),
+                           start: float = Form(None),
+                           end: float = Form(None)):
+    if bool(video) == bool(frames_dir):
+        raise HTTPException(status_code=400,
+                            detail="provide exactly one of video or frames_dir")
+    with JOBS_LOCK:
+        if _active_or_queued_count() >= MAX_QUEUED_JOBS:
+            raise HTTPException(status_code=429, detail="video job queue is full")
+
+    job_id = uuid.uuid4().hex[:8]
+    job_dir = os.path.join(VIDEO_ROOT, job_id)
+    os.makedirs(job_dir, exist_ok=True)
+    upload_path = None
+    if frames_dir:
+        if not _allowed_frames_dir(frames_dir):
+            _delete_path(job_dir)
+            raise HTTPException(status_code=400,
+                                detail="frames_dir is not allowlisted")
+        source = {"type": "frames_dir", "path": os.path.realpath(frames_dir)}
+    else:
+        suffix = os.path.splitext(video.filename or "")[1] or ".video"
+        fd, upload_path = tempfile.mkstemp(prefix=f"hdc_det_{job_id}_",
+                                           suffix=suffix)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(await video.read())
+        except Exception:
+            _delete_path(upload_path)
+            _delete_path(job_dir)
+            raise
+        source = {"type": "video", "filename": video.filename}
+
+    job = {
+        "job_id": job_id,
+        "status": "queued",
+        "created": time.time(),
+        "source": source,
+        "processed_frames": 0,
+        "total_frames": None,
+        "width": None,
+        "height": None,
+        "sam": {"pred_iou": pred_iou, "stability": stability},
+        "params": {
+            "fps": fps,
+            "max_long_side": max_long_side,
+            "pred_iou": pred_iou,
+            "stability": stability,
+            "max_frames": max_frames,
+            "start": start,
+            "end": end,
+        },
+        "dir": job_dir,
+        "upload_path": upload_path,
+    }
+    with JOBS_LOCK:
+        JOBS[job_id] = job
+    JOB_QUEUE.put(job_id)
+    return JSONResponse({"job_id": job_id, "status": "queued"}, status_code=201)
+
+
+@app.get("/api/video/jobs")
+def list_video_jobs():
+    with JOBS_LOCK:
+        jobs = sorted((_job_summary(j) for j in JOBS.values()),
+                      key=lambda j: j["created"])
+    return {"jobs": jobs}
+
+
+@app.get("/api/video/jobs/{job_id}")
+def get_video_job(job_id: str):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="job not found")
+        out = {
+            "job_id": job_id,
+            "status": job["status"],
+            "processed_frames": job.get("processed_frames", 0),
+            "total_frames": job.get("total_frames"),
+            "width": job.get("width"),
+            "height": job.get("height"),
+            "sam": job.get("sam"),
+        }
+        if job.get("error"):
+            out["error"] = job["error"]
+    return out
+
+
+@app.get("/api/video/jobs/{job_id}/run")
+def get_video_run(job_id: str):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="job not found")
+        if job["status"] != "done":
+            raise HTTPException(status_code=404, detail="run not ready")
+        run_path = os.path.join(job["dir"], "run.json")
+    if not os.path.exists(run_path):
+        raise HTTPException(status_code=404, detail="run not found")
+    with open(run_path) as f:
+        import json
+        run = json.load(f)
+    run["frame_urls"] = [
+        f"/api/video/jobs/{job_id}/frames/{i}"
+        for i in range(len(run.get("frames", [])))
+    ]
+    return run
+
+
+@app.get("/api/video/jobs/{job_id}/frames/{n}")
+def get_video_frame(job_id: str, n: int):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="job not found")
+        if job["status"] != "done":
+            raise HTTPException(status_code=404, detail="frame not ready")
+        path = os.path.join(job["dir"], "frames", f"{n:04d}.png")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="frame not found")
+    return FileResponse(path, media_type="image/png")
+
+
+@app.delete("/api/video/jobs/{job_id}", status_code=204)
+def delete_video_job(job_id: str):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="job not found")
+        if job["status"] in ("queued", "running"):
+            raise HTTPException(status_code=409, detail="job is not finished")
+        JOBS.pop(job_id, None)
+    _delete_path(job.get("dir"))
+    _delete_path(job.get("upload_path"))
+    return Response(status_code=204)
+
+
 # ---- serve the console itself (so http://127.0.0.1:7799/ just works) ----
+# v2 is the Claude-design console (video-job flow + image tab + bank explorer),
+# built against the /api/video/jobs contract. v1 stays reachable at /v1.
 @app.get("/")
 def index():
+    return FileResponse(os.path.join(CONSOLE, "Drone Detection Console v2.dc.html"),
+                        media_type="text/html")
+
+
+@app.get("/v1")
+def index_v1():
     return FileResponse(os.path.join(CONSOLE, "Drone Detection Console.dc.html"),
                         media_type="text/html")
 

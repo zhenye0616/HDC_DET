@@ -7,7 +7,7 @@ scene through the real runtime path (SAM -> normalize_mask -> bank.npz)
 and exits non-zero if any scene misses its expected verdict band.
 
 Run:  uv run python make_demo_scenes.py [--out demo_scenes] [--only NAME]
-          [--backgrounds DIR] [--device mps|cpu]
+          [--backgrounds DIR] [--device cuda|mps|cpu]
 
 SAM/torch are imported only inside verification, so the pure helpers stay
 unit-testable without loading models.
@@ -239,14 +239,12 @@ def verify_scenes(built, device=None):
     """Run SAM + bank queries on every built scene; check expected bands.
     Returns (failures: list[str], records: list[dict] for scenes.json).
     Torch/SAM imported here so unit tests never load them."""
-    import torch
     from segment_anything import (SamAutomaticMaskGenerator,
                                   sam_model_registry)
     import detect  # noqa: F401  (MPS float64 monkeypatch)
     from hdc import Bank
 
-    device = device or ("mps" if torch.backends.mps.is_available()
-                        else "cpu")
+    device = detect.pick_device(device)
     bank = Bank.load("bank.npz")
     sam = sam_model_registry["vit_b"](
         checkpoint="checkpoints/sam_vit_b_01ec64.pth")

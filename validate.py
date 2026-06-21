@@ -6,7 +6,7 @@ Report-only - never edits hdc.py or writes thresholds into code.
 Run:
   uv run python validate.py --dataset synthetic
   uv run python validate.py --dataset real --dir <d> --labels <labels.json>
-      [--device mps|cpu] [--out validation]
+      [--device cuda|mps|cpu] [--out validation]
       [--pred-iou 0.88] [--stability 0.92]
       [--target-fpr 0.01] [--target-recall 0.95]
 """
@@ -198,8 +198,6 @@ def _plots(out_dir, agg, rep):
 
 
 def main():
-    import torch
-
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", choices=["synthetic", "real"],
                     default="synthetic")
@@ -218,8 +216,7 @@ def main():
     from evalcore import score_frame
     from dataset import synthetic_frames, real_frames
 
-    device = args.device or ("mps" if torch.backends.mps.is_available()
-                             else "cpu")
+    device = detect.pick_device(args.device)
     bank = Bank.load("bank.npz")
     sam = sam_model_registry["vit_b"](
         checkpoint="checkpoints/sam_vit_b_01ec64.pth")

@@ -13,14 +13,13 @@ import os
 
 import numpy as np
 import gradio as gr
-import torch
 from PIL import Image, ImageDraw
 from segment_anything import SamAutomaticMaskGenerator, sam_model_registry
 
 import detect  # noqa: F401  (applies the SAM-on-MPS float64 monkeypatch)
 from hdc import Bank
 
-DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
+DEVICE = detect.pick_device()
 COLORS = {"MATCH_STRICT": (0, 200, 0), "MATCH_LOOSE": (255, 140, 0),
           "REJECT": (130, 130, 130)}
 

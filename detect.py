@@ -5,7 +5,7 @@ class-agnostically. Stage 2: each segment mask is normalized and queried
 against the HDC memory bank; the strict/loose thresholds grade the result.
 
 Run:  uv run python detect.py --image frame.jpg [--out annotated.png]
-          [--device mps|cpu] [--min-area 40] [--max-frac 0.5]
+          [--device cuda|mps|cpu] [--min-area 40] [--max-frac 0.5]
 
 Prints one line per candidate segment and saves an annotated image
 (green = MATCH_STRICT, orange = MATCH_LOOSE; rejects drawn thin gray).
@@ -34,11 +34,27 @@ COLORS = {"MATCH_STRICT": (0, 200, 0), "MATCH_LOOSE": (255, 140, 0),
           "REJECT": (130, 130, 130)}
 
 
-def build_sam(device, pred_iou=0.7, stability=0.85):
+def pick_device(preferred=None):
+    """Best available torch device: CUDA > Apple Metal (MPS) > CPU.
+    A truthy `preferred` (e.g. an explicit --device flag) always wins."""
+    if preferred:
+        return preferred
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+def build_sam_model(device):
     sam = sam_model_registry["vit_b"](checkpoint=CHECKPOINT)
     sam.to(device)
+    return sam
+
+
+def make_mask_generator(model, pred_iou=0.7, stability=0.85):
     return SamAutomaticMaskGenerator(
-        sam,
+        model,
         points_per_side=32,
         pred_iou_thresh=pred_iou,       # lenient: small/low-contrast targets
         stability_score_thresh=stability,
@@ -46,13 +62,16 @@ def build_sam(device, pred_iou=0.7, stability=0.85):
     )
 
 
+def build_sam(device, pred_iou=0.7, stability=0.85):
+    return make_mask_generator(build_sam_model(device), pred_iou, stability)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--image", required=True)
     ap.add_argument("--out", default=None)
-    ap.add_argument("--device",
-                    default="mps" if torch.backends.mps.is_available()
-                    else "cpu")
+    ap.add_argument("--device", default=None,
+                    help="cuda|mps|cpu (default: best available)")
     ap.add_argument("--min-area", type=int, default=40,
                     help="ignore segments smaller than this (px)")
     ap.add_argument("--max-frac", type=float, default=0.5,
@@ -68,7 +87,7 @@ def main():
     frame_area = arr.shape[0] * arr.shape[1]
 
     t0 = time.time()
-    gen = build_sam(args.device, args.pred_iou, args.stability)
+    gen = build_sam(pick_device(args.device), args.pred_iou, args.stability)
     masks = gen.generate(arr)
     t_sam = time.time() - t0
 

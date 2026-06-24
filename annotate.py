@@ -18,22 +18,18 @@ def render_frame(frame_rgb, motion_boxes, seg_records, tracks, history):
     img = Image.fromarray(frame_rgb).convert("RGB")
     draw = ImageDraw.Draw(img)
 
-    for box in motion_boxes:
-        _rect(draw, box, MOTION_COLOR, width=1)
-
-    for seg in sorted(seg_records, key=lambda r: r["verdict"] == "REJECT",
-                      reverse=True):
+    # Signal only: bank matches + confirmed tracks. Motion boxes, SAM REJECTs,
+    # and tentative tracks are suppressed so genuine targets aren't buried.
+    for seg in seg_records:
+        if seg["verdict"] == "REJECT":
+            continue
         color = COLORS.get(seg["verdict"], COLORS["REJECT"])
-        width = 1 if seg["verdict"] == "REJECT" else 3
-        _rect(draw, seg["bbox"], color, width=width)
+        _rect(draw, seg["bbox"], color, width=3)
 
+    # Object boxes only: confirmed-track bbox, no history trails or id labels.
     for t in tracks:
-        color = TRACK_CONFIRMED if t.state == "confirmed" else TRACK_TENTATIVE
-        _rect(draw, t.bbox, color, width=2)
-        x, y, _w, _h = [int(v) for v in t.bbox]
-        draw.text((x, max(0, y - 12)), f"#{t.id}", fill=color)
-        path = history.get(t.id, [])
-        if len(path) >= 2:
-            draw.line([tuple(p) for p in path], fill=color, width=2)
+        if t.state != "confirmed":
+            continue
+        _rect(draw, t.bbox, TRACK_CONFIRMED, width=2)
 
     return img

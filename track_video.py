@@ -73,6 +73,11 @@ def main():
     ap.add_argument("--max-long-side", type=int, default=1024)
     ap.add_argument("--pred-iou", type=float, default=0.88)
     ap.add_argument("--stability", type=float, default=0.92)
+    ap.add_argument("--points-per-side", type=int, default=32,
+                    help="SAM seed grid; 16 is ~3x faster, validate recall")
+    ap.add_argument("--sam-every", type=int, default=1,
+                    help="discovery beats: run full-frame SAM every N frames "
+                         "(tracker coasts on motion between beats)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--out-dir", default="track_video_out")
     ap.add_argument("--out", default=None,
@@ -87,7 +92,8 @@ def main():
 
     device = detect.pick_device(args.device)
     frames, source, native_fps = _input_frames(args)
-    gen = detect.build_sam(device, pred_iou=args.pred_iou, stability=args.stability)
+    gen = detect.build_sam(device, pred_iou=args.pred_iou, stability=args.stability,
+                           points_per_side=args.points_per_side)
     bank = Bank.load("bank.npz")
 
     rows = []
@@ -105,7 +111,8 @@ def main():
               f"{len(seg_records)} segments, {len(tracks)} tracks, "
               f"{confirmed} confirmed")
 
-    process_sequence(frames, gen, bank, on_frame=on_frame)
+    process_sequence(frames, gen, bank, on_frame=on_frame,
+                     sam_every=args.sam_every)
     header = {
         "source": source,
         "frame_count": len(rows),

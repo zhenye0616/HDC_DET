@@ -290,7 +290,8 @@ def _run_video_job(job_id):
         os.makedirs(os.path.join(job["dir"], "frames"), exist_ok=True)
         gen = detect.make_mask_generator(
             SAM_MODEL, pred_iou=job["params"]["pred_iou"],
-            stability=job["params"]["stability"])
+            stability=job["params"]["stability"],
+            points_per_side=job["params"].get("points_per_side", 32))
         frames = _job_frames(job)
 
         def on_frame(index, frame_rgb, motion_boxes, seg_records, tracks, history):
@@ -303,7 +304,8 @@ def _run_video_job(job_id):
             _set_job(job_id, processed_frames=len(rows), width=w, height=h)
 
         process_sequence(frames, gen, BANK, on_frame=on_frame,
-                         generate_lock=GEN_LOCK)
+                         generate_lock=GEN_LOCK,
+                         sam_every=job["params"].get("sam_every", 1))
         width = height = None
         with JOBS_LOCK:
             current = JOBS.get(job_id, {})
@@ -458,6 +460,8 @@ async def create_video_job(video: UploadFile = File(None),
                            max_long_side: int = Form(1024),
                            pred_iou: float = Form(0.86),
                            stability: float = Form(0.9),
+                           points_per_side: int = Form(32),
+                           sam_every: int = Form(1),
                            max_frames: int = Form(None),
                            start: float = Form(None),
                            end: float = Form(None)):
@@ -506,6 +510,8 @@ async def create_video_job(video: UploadFile = File(None),
             "max_long_side": max_long_side,
             "pred_iou": pred_iou,
             "stability": stability,
+            "points_per_side": points_per_side,
+            "sam_every": sam_every,
             "max_frames": max_frames,
             "start": start,
             "end": end,

@@ -78,7 +78,7 @@
     <aside style="width:330px;flex:none;border-right:1px solid rgba(146,165,189,.13);background:#0C1118;overflow-y:auto;display:flex;flex-direction:column">
       <div style="padding:14px 16px 12px;border-bottom:1px solid rgba(146,165,189,.1)">
         <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#5C6878;text-transform:uppercase">Submit clip</div>
-        <div style="font-size:11.5px;color:#93A1B3;margin-top:5px;line-height:1.5">Whole-clip processing is offline &amp; batched — full-frame SAM per frame, minutes per clip. Submit a job, then poll &amp; scrub the result.</div>
+        <div style="font-size:11.5px;color:#93A1B3;margin-top:5px;line-height:1.5">Whole-clip processing runs full-frame SAM on a discovery-beat cadence — SAM every Nth frame (SAM EVERY), motion-tracking between beats — over the entire clip. Near-live, a few fps. Submit a job, then poll &amp; scrub the result.</div>
       </div>
 
       <div style="padding:13px 16px;display:flex;flex-direction:column;gap:11px">
@@ -90,7 +90,7 @@
         </label>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <sc-for list="{{ formFields }}" as="f" hint-placeholder-count="7">
+          <sc-for list="{{ formFields }}" as="f" hint-placeholder-count="9">
             <div style="background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:6px 9px">
               <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.08em;color:#5C6878">{{ f.label }}</div>
               <input value="{{ f.value }}" onChange="{{ f.onInput }}" placeholder="{{ f.placeholder }}" inputmode="decimal" style="width:100%;background:transparent;border:none;outline:none;color:#C7D2DE;font-size:13px;font-weight:600;margin-top:2px;padding:0">
@@ -143,7 +143,7 @@
           <div style="max-width:420px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px">
             <div style="display:flex;align-items:center;gap:9px"><span style="width:8px;height:8px;border-radius:50%;background:#7E8B9C"></span><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:#7E8B9C">DETECTION SERVICE OFFLINE</span></div>
             <div style="font-size:18px;font-weight:600;line-height:1.35">The video job API needs the backend running</div>
-            <div style="font-size:12.5px;color:#93A1B3;line-height:1.6">Start the service and re-probe: <span style="font-family:'IBM Plex Mono',monospace;color:#C7D2DE;background:#0A0E14;border:1px solid rgba(146,165,189,.14);border-radius:4px;padding:2px 7px">uv run python server.py</span> → <span style="font-family:'IBM Plex Mono',monospace;color:#59C7DB">127.0.0.1:7799</span>. Whole-clip runs are offline/batched and take minutes per clip — there is no real-time path here.</div>
+            <div style="font-size:12.5px;color:#93A1B3;line-height:1.6">Start the service and re-probe: <span style="font-family:'IBM Plex Mono',monospace;color:#C7D2DE;background:#0A0E14;border:1px solid rgba(146,165,189,.14);border-radius:4px;padding:2px 7px">uv run python server.py</span> → <span style="font-family:'IBM Plex Mono',monospace;color:#59C7DB">127.0.0.1:7799</span>. Whole-clip runs use discovery beats (full-frame SAM on a cadence + motion tracking between) — near-live, a few fps over the entire clip.</div>
             <div style="display:flex;gap:10px;margin-top:4px">
               <button onClick="{{ connect }}" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#59C7DB;background:rgba(89,199,219,.1);border:1px solid rgba(89,199,219,.45);border-radius:5px;padding:8px 16px;cursor:pointer;letter-spacing:.06em">RETRY CONNECTION</button>
               <button onClick="{{ goImage }}" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#C7D2DE;background:#11161F;border:1px solid rgba(146,165,189,.2);border-radius:5px;padding:8px 16px;cursor:pointer;letter-spacing:.06em">VIEW DEMO SCENES →</button>
@@ -590,7 +590,7 @@ class Component extends DCLogic {
     submitting: false,
     uploadErr: '',
     fileName: '',
-    form: { fps:'3', max_long_side:'1024', max_frames:'40', start:'', end:'', pred_iou:'0.86', stability:'0.9' },
+    form: { fps:'', max_long_side:'1024', max_frames:'', start:'', end:'', pred_iou:'0.86', stability:'0.9', points_per_side:'16', sam_every:'8' },
     // single image
     imgResult: null,               // {img,w,h,segments,name,caption,offline}
     imgErr: '',
@@ -699,6 +699,8 @@ class Component extends DCLogic {
         },
         runFrameIdx: 0, selCandIdx: null, selTrackId: null
       });
+      // preload annotated frames so video playback is smooth
+      (j.frame_urls || []).forEach(u => { const im = new Image(); im.src = base + u; });
     } catch (e) {}
   }
 
@@ -715,7 +717,7 @@ class Component extends DCLogic {
     const f = this.state.form;
     const fd = new FormData();
     fd.append('video', this._file);
-    ['fps','max_long_side','pred_iou','stability','max_frames','start','end'].forEach(k => {
+    ['fps','max_long_side','pred_iou','stability','max_frames','start','end','points_per_side','sam_every'].forEach(k => {
       const v = (f[k] || '').toString().trim();
       if (v !== '') fd.append(k, v);
     });
@@ -753,7 +755,7 @@ class Component extends DCLogic {
   prevFrame() { this.setFrame(this.state.runFrameIdx - 1); }
   togglePlay() {
     if (this.state.playing) { clearInterval(this._timer); this.setState({ playing: false }); return; }
-    this._timer = setInterval(() => this.setFrame(this.state.runFrameIdx + 1), 700);
+    this._timer = setInterval(() => this.setFrame(this.state.runFrameIdx + 1), 80);
     this.setState({ playing: true });
   }
 
@@ -835,9 +837,10 @@ class Component extends DCLogic {
     // ----- form fields -----
     const ff = (label, key, ph) => ({ label, key, value: S.form[key], placeholder: ph, onInput: (e) => this.setForm(key, e.target.value) });
     const formFields = [
-      ff('FPS','fps','3'), ff('MAX LONG SIDE','max_long_side','1024'),
+      ff('FPS','fps','native'), ff('MAX LONG SIDE','max_long_side','1024'),
       ff('PRED_IOU','pred_iou','0.86'), ff('STABILITY','stability','0.9'),
-      ff('MAX FRAMES','max_frames','40'), ff('START (s)','start','0'),
+      ff('POINTS/SIDE','points_per_side','16'), ff('SAM EVERY (BEAT)','sam_every','8'),
+      ff('MAX FRAMES','max_frames','all'), ff('START (s)','start','0'),
       ff('END (s)','end','—')
     ];
     const fileLabel = S.fileName ? S.fileName : 'Drop or choose a video';
@@ -867,7 +870,7 @@ class Component extends DCLogic {
       progTotal = total > 0 ? String(total) : '—';
       const sam = js.sam || {}; progPredIou = sam.pred_iou != null ? String(sam.pred_iou) : (S.form.pred_iou || '—'); progStability = sam.stability != null ? String(sam.stability) : (S.form.stability || '—');
       if (js.status === 'queued') { progColor = '#F2A93C'; progStatus = 'QUEUED'; progHeadline = 'Waiting for the worker'; progSub = 'Jobs run one at a time. This clip starts as soon as the worker is free.'; }
-      else if (js.status === 'running') { progColor = '#59C7DB'; progStatus = 'RUNNING'; progHeadline = 'Segmenting & matching every frame'; progSub = 'Full-frame SAM → silhouette matching → tracking, frame by frame. This is offline/batched — expect minutes per clip.'; }
+      else if (js.status === 'running') { progColor = '#59C7DB'; progStatus = 'RUNNING'; progHeadline = 'Discovery-beat segmentation'; progSub = 'Full-frame SAM every Nth frame → silhouette matching → tracking, coasting on motion between beats. Near-live on the whole clip.'; }
       else if (js.status === 'error') { progColor = '#F2545B'; progStatus = 'ERROR'; progHeadline = 'Job failed'; progSub = 'The run did not complete.'; progIsError = true; progError = js.error || 'Unknown error during processing.'; }
     }
 

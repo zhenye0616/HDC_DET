@@ -56,13 +56,31 @@ def test_crossing_keeps_two_stable_ids():
     assert len(tracks) == 2
 
 
-def test_motion_associations_do_not_promote():
-    # motion-stage detections (no RFF verdict) continue a track kinematically
-    # but never accumulate evidence, so the track stays tentative forever.
-    tm = TrackManager(W, H, promote_hits=2)
+def sam_reject(x, y, w=60, h=40):
+    return TemporalDetection(bbox=(x, y, w, h), area=w * h, source_stage="sam",
+                             score=0.3, verdict="REJECT", pose=(0, -90, 30))
+
+
+def test_motion_alone_does_not_spawn():
+    # A motion proposal never CREATES a track: motion proposes location only,
+    # SAM silhouettes are the sole authority for what becomes a track.
+    tm = TrackManager(W, H)
     for i in range(5):
         d = TemporalDetection((100 + 30 * i, 200, 60, 40), 2400, "motion")
         tracks = tm.update([d], i)
+    assert tracks == []
+
+
+def test_motion_sustains_sam_track_without_promoting():
+    # A SAM detection (even a REJECT silhouette) spawns a track; subsequent
+    # motion proposals continue it kinematically but never accumulate evidence,
+    # so it stays tentative forever.
+    tm = TrackManager(W, H, promote_hits=2)
+    tracks = tm.update([sam_reject(100, 200)], 0)        # SAM REJECT spawns
+    assert len(tracks) == 1
+    for i in range(1, 5):
+        d = TemporalDetection((100 + 30 * i, 200, 60, 40), 2400, "motion")
+        tracks = tm.update([d], i)                        # motion sustains
     assert tracks[0].state == "tentative" and tracks[0].evidence == 0
 
 

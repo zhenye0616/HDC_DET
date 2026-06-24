@@ -130,7 +130,9 @@ class TrackManager:
         for di, d in enumerate(dets):
             if di in assigned_d:
                 continue
-            self._spawn(d, hvs[di], frame_idx)        # novel event -> ROI
+            if d.source_stage != "sam":
+                continue        # motion proposes location only; never spawns
+            self._spawn(d, hvs[di], frame_idx)        # novel SAM silhouette -> ROI
 
         # Per-frame miss: a track touched this frame (associated or spawned) has
         # last_frame==frame_idx; last_missed_frame makes this idempotent across

@@ -52,18 +52,22 @@ def build_sam_model(device):
     return sam
 
 
-def make_mask_generator(model, pred_iou=0.7, stability=0.85):
+def make_mask_generator(model, pred_iou=0.7, stability=0.85, points_per_side=32):
+    # points_per_side is the dominant cost knob: SAM decode scales with its
+    # square (encode is a fixed ~0.4s). 32->16 is ~3x faster but samples a
+    # sparser seed grid, so validate small-target recall before lowering it.
     return SamAutomaticMaskGenerator(
         model,
-        points_per_side=32,
+        points_per_side=points_per_side,
         pred_iou_thresh=pred_iou,       # lenient: small/low-contrast targets
         stability_score_thresh=stability,
         min_mask_region_area=0,
     )
 
 
-def build_sam(device, pred_iou=0.7, stability=0.85):
-    return make_mask_generator(build_sam_model(device), pred_iou, stability)
+def build_sam(device, pred_iou=0.7, stability=0.85, points_per_side=32):
+    return make_mask_generator(build_sam_model(device), pred_iou, stability,
+                               points_per_side=points_per_side)
 
 
 def main():
@@ -80,6 +84,8 @@ def main():
     ap.add_argument("--json", default=None, help="write results JSON here")
     ap.add_argument("--pred-iou", type=float, default=0.7)
     ap.add_argument("--stability", type=float, default=0.85)
+    ap.add_argument("--points-per-side", type=int, default=32,
+                    help="SAM seed grid; 16 is ~3x faster, validate recall")
     args = ap.parse_args()
 
     img = Image.open(args.image).convert("RGB")
@@ -87,7 +93,8 @@ def main():
     frame_area = arr.shape[0] * arr.shape[1]
 
     t0 = time.time()
-    gen = build_sam(pick_device(args.device), args.pred_iou, args.stability)
+    gen = build_sam(pick_device(args.device), args.pred_iou, args.stability,
+                    points_per_side=args.points_per_side)
     masks = gen.generate(arr)
     t_sam = time.time() - t0
 

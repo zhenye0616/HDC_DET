@@ -66,9 +66,10 @@ def test_run_video_job_state_machine_done(monkeypatch, tmp_path, srv):
     monkeypatch.setattr(srv, "_job_frames",
                         lambda job: [(0, np.zeros((12, 16, 3), dtype=np.uint8))])
     monkeypatch.setattr(srv.detect, "make_mask_generator",
-                        lambda model, pred_iou, stability: object())
+                        lambda model, pred_iou, stability, points_per_side=32: object())
 
-    def fake_process(frames, gen, bank, on_frame=None, generate_lock=None):
+    def fake_process(frames, gen, bank, on_frame=None, generate_lock=None,
+                     **kwargs):
         on_frame(0, np.zeros((12, 16, 3), dtype=np.uint8), [], [], [Track()],
                  {1: [[5, 6]]})
 
@@ -86,7 +87,7 @@ def test_run_video_job_state_machine_error(monkeypatch, tmp_path, srv):
     srv.JOBS[job["job_id"]] = job
     monkeypatch.setattr(srv, "_estimate_total", lambda job: 1)
     monkeypatch.setattr(srv.detect, "make_mask_generator",
-                        lambda model, pred_iou, stability: object())
+                        lambda model, pred_iou, stability, points_per_side=32: object())
     monkeypatch.setattr(srv, "_job_frames", lambda job: [])
     monkeypatch.setattr(srv, "process_sequence",
                         lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("boom")))

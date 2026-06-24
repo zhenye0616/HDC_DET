@@ -61,7 +61,14 @@ def _update_history(history, tracks):
         history[t.id] = history[t.id][-30:]
 
 
-def process_sequence(frames, gen, bank, on_frame=None, generate_lock=None):
+def process_sequence(frames, gen, bank, on_frame=None, generate_lock=None,
+                     sam_every=1):
+    # Discovery beats: full-frame SAM runs only every `sam_every` frames; cheap
+    # motion runs every frame and the tracker coasts between beats. SAM stays
+    # the sole bank authority (LD-1) and full-frame on its cadence (LD-2) -- we
+    # change only WHEN it runs, never WHAT it segments. max_misses must outlast
+    # one inter-beat gap so a confirmed track survives between beats even if
+    # motion drops it.
     iterator = iter(_indexed(frames))
     try:
         first_index, first_frame = next(iterator)
@@ -70,19 +77,25 @@ def process_sequence(frames, gen, bank, on_frame=None, generate_lock=None):
 
     h, w = first_frame.shape[:2]
     motion = MotionProposer()
-    tracker = TrackManager(w, h)
+    tm_kwargs = {} if sam_every <= 1 else {"max_misses": max(5, 2 * sam_every)}
+    tracker = TrackManager(w, h, **tm_kwargs)
     history = {}
     final_tracks = []
 
     def process_one(index, frame, tracker_index):
         motion_boxes = motion.update(frame)
-        tracker.update(
+        tracks = tracker.update(
             [TemporalDetection(tuple(b), int(b[2] * b[3]), "motion")
              for b in motion_boxes],
             tracker_index,
         )
-        seg_records = sam_segments(gen, bank, frame, generate_lock=generate_lock)
-        tracks = tracker.update(detections_from_segments(seg_records), tracker_index)
+        if tracker_index % sam_every == 0:               # beat frame
+            seg_records = sam_segments(gen, bank, frame,
+                                       generate_lock=generate_lock)
+            tracks = tracker.update(detections_from_segments(seg_records),
+                                    tracker_index)
+        else:                                            # coast on motion only
+            seg_records = []
         _update_history(history, tracks)
         if on_frame is not None:
             on_frame(int(index), frame, motion_boxes, seg_records, tracks, history)

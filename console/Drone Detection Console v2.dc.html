@@ -209,7 +209,8 @@
 
         <div style="flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(120% 120% at 50% 0%,#0E1420,#090C11)">
           <div style="position:relative;max-width:100%;max-height:100%;aspect-ratio:{{ runAspect }};width:100%;background:#05070A;border:1px solid rgba(146,165,189,.18);overflow:hidden">
-            <div style="position:absolute;inset:0;background-size:contain;background-position:center;background-repeat:no-repeat;background-color:#05070A;background-image:url('{{ runFrameImg }}')"></div>
+            <div style="position:absolute;inset:0;background-size:contain;background-position:center;background-repeat:no-repeat;background-image:url('{{ prevFrameImg }}')"></div>
+            <div style="position:absolute;inset:0;background-size:contain;background-position:center;background-repeat:no-repeat;background-image:url('{{ runFrameImg }}')"></div>
             <svg viewBox="{{ runViewBox }}" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
               <sc-if value="{{ hasSelCand }}" hint-placeholder-val="{{ false }}">
                 <rect x="{{ selCand.x }}" y="{{ selCand.y }}" width="{{ selCand.w }}" height="{{ selCand.h }}" fill="none" stroke="#59C7DB" stroke-width="{{ selCand.sw }}" style="animation:ringpulse 1.2s infinite"></rect>
@@ -900,7 +901,7 @@ class Component extends DCLogic {
 
     // run viewer
     let runIdShort='', runDims='', runSam='', runDevice='', runAspect='16/9', runViewBox='0 0 1280 720',
-        runFrameImg='', runFrameNo='', runFrameSummary='', scrubber=[], candidates=[], tracks=[],
+        runFrameImg='', prevFrameImg='', runFrameNo='', runFrameSummary='', scrubber=[], candidates=[], tracks=[],
         candCountStr='0', noCandidates=true, trackSummary='', noTracks=true,
         selCand=null, hasSelCand=false, selTrack=null, hasSelTrack=false;
     if (hasRun) {
@@ -915,6 +916,7 @@ class Component extends DCLogic {
       const idx = Math.min(S.runFrameIdx, run.frames.length - 1);
       const fr = run.frames[idx] || {};
       runFrameImg = run.urls[idx] || '';
+      prevFrameImg = run.urls[Math.max(0, idx - 1)] || runFrameImg;
       runFrameNo = (idx + 1) + ' / ' + run.frames.length;
       const segs = (fr.segments || []);
       const matched = segs.filter(s => s.verdict !== 'REJECT');
@@ -1096,7 +1098,7 @@ class Component extends DCLogic {
       showOffline, showIdle, showProgress, showRun,
       progColor, progStatus, progHeadline, progSub, progPct, progFrac, progIdShort, progPredIou, progStability, progTotal, progIsError, progError,
       deleteSelected:()=>{ if(S.selJobId) this.deleteJob(S.selJobId); },
-      runIdShort, runDims, runSam, runDevice, runAspect, runViewBox, runFrameImg, runFrameNo, runFrameSummary,
+      runIdShort, runDims, runSam, runDevice, runAspect, runViewBox, runFrameImg, prevFrameImg, runFrameNo, runFrameSummary,
       prevFrame:()=>this.prevFrame(), nextFrame:()=>this.nextFrame(), togglePlay:()=>this.togglePlay(), playIcon: S.playing?'❚❚':'▶',
       scrubber, selCand, hasSelCand, selTrack, hasSelTrack,
       // inspector

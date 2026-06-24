@@ -203,6 +203,10 @@ def _job_summary(job):
         "source": src.get("type", "video") if isinstance(src, dict) else src,
         "total_frames": job.get("total_frames"),
         "processed_frames": job.get("processed_frames", 0),
+        # exposed live so the console can play accumulated frames mid-job
+        "width": job.get("width"),
+        "height": job.get("height"),
+        "sam": job.get("sam"),
     }
 
 
@@ -580,8 +584,8 @@ def get_video_frame(job_id: str, n: int):
         job = JOBS.get(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail="job not found")
-        if job["status"] != "done":
-            raise HTTPException(status_code=404, detail="frame not ready")
+        # Served whenever the annotated PNG exists -- including mid-run -- so
+        # the console can play accumulated frames live.
         path = os.path.join(job["dir"], "frames", f"{n:04d}.png")
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="frame not found")

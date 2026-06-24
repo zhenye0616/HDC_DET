@@ -18,8 +18,12 @@ CANON = 64
 GAMMA = 2.0
 DIM = 10_240
 SEED = 7
-STRICT_THRESHOLD = 0.78
-LOOSE_THRESHOLD = 0.48
+# Recalibrated on real sky/sea footage (2026-06-24): small dark drones segment
+# at most ~0.74 (never 0.78); cloud junk tails to ~0.69. Loose 0.60 rejects
+# the cloud bulk (p90 ~0.52) while keeping mid/strong drones; strict 0.70
+# stays above the cloud max and flags the well-segmented drones.
+STRICT_THRESHOLD = 0.70
+LOOSE_THRESHOLD = 0.60
 
 
 def normalize_mask(mask):

@@ -666,8 +666,11 @@ class Component extends DCLogic {
         if (r.ok) {
           const st = await r.json();
           this.setState({ jobStatus: st });
-          if (st.status === 'done' && (!this.state.run || this.state.run.id !== id)) {
-            await this.loadRun(id);
+          const proc = st.processed_frames || 0;
+          if (st.status === 'done') {
+            if (!this.state.run || this.state.run.id !== id || this.state.run.live) await this.loadRun(id);
+          } else if (st.status === 'running' && proc >= Math.min(40, st.total_frames || 40)) {
+            this._setLiveRun(id, proc, st);   // play accumulated frames live
           }
         }
       }
@@ -702,6 +705,27 @@ class Component extends DCLogic {
       // preload annotated frames so video playback is smooth
       (j.frame_urls || []).forEach(u => { const im = new Image(); im.src = base + u; });
     } catch (e) {}
+  }
+
+  _setLiveRun(id, n, st) {
+    // Build/extend a live, play-as-you-go run from frames already on disk.
+    const base = this.api();
+    const cur = this.state.run;
+    if (cur && cur.id === id && cur.live && cur.urls.length === n) return;  // unchanged
+    const firstEntry = !(cur && cur.id === id && cur.live);
+    const urls = [];
+    for (let i = 0; i < n; i++) urls.push(base + '/api/video/jobs/' + id + '/frames/' + i);
+    for (let i = (firstEntry ? 0 : cur.urls.length); i < n; i++) { const im = new Image(); im.src = urls[i]; }
+    const header = { width: st.width, height: st.height, frame_count: n, sam: st.sam || {}, source: st.source, live: true };
+    this.setState(s => ({
+      run: { id, header, frames: urls.map(() => ({})), urls, live: true },
+      runFrameIdx: firstEntry ? 0 : s.runFrameIdx,
+      playing: firstEntry ? true : s.playing
+    }));
+    if (firstEntry) {  // auto-start playback the moment enough frames exist
+      clearInterval(this._timer);
+      this._timer = setInterval(() => this.setFrame(this.state.runFrameIdx + 1), 80);
+    }
   }
 
   setForm(k, v) { this.setState(s => ({ form: { ...s.form, [k]: v } })); }
@@ -884,7 +908,7 @@ class Component extends DCLogic {
       const W = hd.width || 1280, H = hd.height || 720;
       runAspect = W + '/' + H; runViewBox = '0 0 ' + W + ' ' + H;
       runIdShort = run.id.slice(0, 8);
-      runDims = W + '×' + H + ' · ' + (hd.frame_count || run.frames.length) + ' frames';
+      runDims = W + '×' + H + ' · ' + (hd.frame_count || run.frames.length) + ' frames' + (run.live ? ' · LIVE (still processing)' : '');
       const sam = hd.sam || {};
       runSam = 'SAM ' + (sam.pred_iou != null ? sam.pred_iou : '?') + '/' + (sam.stability != null ? sam.stability : '?');
       runDevice = (hd.device || S.device || '').toString().toUpperCase();

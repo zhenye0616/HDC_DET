@@ -1,0 +1,39 @@
+{
+ "synthetic": [
+  {
+   "scenario": "pan",
+   "id_switches": 0,
+   "gt_tracks": 1,
+   "mostly_tracked": 1,
+   "recall": 1.0,
+   "frames": 12,
+   "promote_latency": 2.0,
+   "tracks_confirmed": 1,
+   "novelty_hit": null
+  },
+  {
+   "scenario": "appearance",
+   "id_switches": 0,
+   "gt_tracks": 2,
+   "mostly_tracked": 2,
+   "recall": 1.0,
+   "frames": 12,
+   "promote_latency": 2.0,
+   "tracks_confirmed": 2,
+   "novelty_hit": true
+  },
+  {
+   "scenario": "crossing",
+   "id_switches": 0,
+   "gt_tracks": 2,
+   "mostly_tracked": 2,
+   "recall": 1.0,
+   "frames": 12,
+   "promote_latency": 2.0,
+   "tracks_confirmed": 2,
+   "novelty_hit": null
+  }
+ ],
+ "data": "synthetic",
+ "note": "accuracy on synthetic GT only; real video would be compute-only"
+}

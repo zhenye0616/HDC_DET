@@ -98,6 +98,16 @@
           </sc-for>
         </div>
 
+        <div onClick="{{ toggleMotion }}" style="display:flex;align-items:center;justify-content:space-between;background:#0A0E14;border:1px solid rgba(146,165,189,.12);border-radius:5px;padding:8px 10px;cursor:pointer">
+          <div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.08em;color:#5C6878">MOTION ASSIST · PRE-YOLO</div>
+            <div style="font-size:10.5px;color:#7E8B9C;margin-top:1px">re-check moving ROIs (slower, better small-drone recall)</div>
+          </div>
+          <div style="width:34px;height:18px;border-radius:9px;background:{{ motionTrack }};position:relative;flex:none">
+            <div style="position:absolute;top:2px;left:{{ motionKnob }};width:14px;height:14px;border-radius:50%;background:#fff"></div>
+          </div>
+        </div>
+
         <button onClick="{{ submitJob }}" style="{{ submitStyle }}">{{ submitLabel }}</button>
         <sc-if value="{{ hasUploadErr }}" hint-placeholder-val="{{ false }}">
           <div style="font-size:11px;color:#F2545B;line-height:1.5;background:rgba(242,84,91,.08);border:1px solid rgba(242,84,91,.3);border-radius:5px;padding:8px 10px">{{ uploadErr }}</div>
@@ -591,7 +601,7 @@ class Component extends DCLogic {
     submitting: false,
     uploadErr: '',
     fileName: '',
-    form: { fps:'', max_long_side:'1024', max_frames:'', start:'', end:'', pred_iou:'0.86', stability:'0.9', points_per_side:'16', sam_every:'8' },
+    form: { fps:'', max_long_side:'1024', max_frames:'', start:'', end:'', pred_iou:'0.86', stability:'0.9', points_per_side:'16', sam_every:'8', motion_assist:false },
     // single image
     imgResult: null,               // {img,w,h,segments,name,caption,offline}
     imgErr: '',
@@ -746,6 +756,7 @@ class Component extends DCLogic {
       const v = (f[k] || '').toString().trim();
       if (v !== '') fd.append(k, v);
     });
+    fd.append('motion_assist', f.motion_assist ? 'true' : 'false');
     this.setState({ submitting: true, uploadErr: '' });
     try {
       const r = await fetch(this.api() + '/api/video/jobs', { method: 'POST', body: fd });
@@ -1091,6 +1102,9 @@ class Component extends DCLogic {
       connect:()=>this.connect(),
       // video left
       formFields, fileLabel, fileSub, dropBorder, dropBg, pickVideo:(e)=>this.pickVideo(e),
+      toggleMotion:()=>this.setState(s=>({form:{...s.form,motion_assist:!s.form.motion_assist}})),
+      motionTrack: S.form.motion_assist ? '#35D07F' : 'rgba(146,165,189,.25)',
+      motionKnob: S.form.motion_assist ? '18px' : '2px',
       submitJob:()=>this.submitJob(), submitStyle, submitLabel,
       hasUploadErr: !!S.uploadErr, uploadErr: S.uploadErr,
       jobsView, noJobs, noJobsNote, jobsCountStr: (S.jobs||[]).length + ' / 10',

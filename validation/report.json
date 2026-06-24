@@ -1,0 +1,57 @@
+{
+ "report": {
+  "n_targets": 8,
+  "missed": 0,
+  "auc": 1.0,
+  "current": {
+   "strict": 0.78,
+   "loose": 0.48
+  },
+  "operational_recall": {
+   "strict": 0.5,
+   "loose": 1.0
+  },
+  "segmentation_recall": 1.0,
+  "score_recall_given_segmented": {
+   "strict": 0.5,
+   "loose": 1.0
+  },
+  "fpr_band": {
+   "strict": 0.0,
+   "loose": 0.0
+  },
+  "fpr_threshold": {
+   "strict": 0.0,
+   "loose": 0.0
+  },
+  "recommended": {
+   "strict": 0.4355619261728058,
+   "loose": 0.6776958703994751,
+   "youden_j": 0.6776958703994751
+  },
+  "warnings": [
+   "recommended strict (0.436) < loose (0.678): the target-FPR and target-recall criteria are each satisfied independently and do not jointly enforce strict >= loose (here the FPR criterion is met well below the recall criterion). Reported as-computed, NOT reordered; if both bands are wanted, pick a strict cutoff >= the loose cutoff."
+  ],
+  "false_positives": []
+ },
+ "target_scores": [
+  0.8480133414268494,
+  0.8428999185562134,
+  0.8551092147827148,
+  0.6959047317504883,
+  0.7094043493270874,
+  0.8676560521125793,
+  0.6776958703994751,
+  0.698232114315033
+ ],
+ "neg_scores": [
+  0.3610166013240814,
+  0.4052776098251343,
+  0.38314706087112427,
+  0.4355619251728058,
+  0.3838465213775635,
+  0.35834449529647827,
+  0.3914422392845154,
+  0.4056616425514221
+ ]
+}

@@ -33,8 +33,12 @@ _DET = DroneDetector(weights="yolo11n.pt", device=server.DEVICE,
 def _yolo_process(frames, gen, bank, on_frame=None, generate_lock=None,
                   sam_every=1, **kw):
     # gen / generate_lock / sam_every belong to the old SAM path -- ignored.
+    # motion_assist is a per-job UI toggle; read it off the running job.
+    job = next((j for j in server.JOBS.values()
+                if j.get("status") == "running"), None)
+    motion_assist = bool(job["params"].get("motion_assist", False)) if job else False
     return process_sequence_detector(frames, _DET, bank or server.BANK,
-                                     on_frame=on_frame)
+                                     on_frame=on_frame, motion_assist=motion_assist)
 
 
 server.process_sequence = _yolo_process

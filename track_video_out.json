@@ -1,0 +1,115 @@
+{
+ "scenario": "appearance",
+ "frames": [
+  {
+   "frame": 0,
+   "motion_rois": 0,
+   "tracks": 2,
+   "confirmed": 0,
+   "track_ids": [
+    0,
+    1
+   ]
+  },
+  {
+   "frame": 1,
+   "motion_rois": 4,
+   "tracks": 6,
+   "confirmed": 0,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "frame": 2,
+   "motion_rois": 0,
+   "tracks": 6,
+   "confirmed": 0,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "frame": 3,
+   "motion_rois": 0,
+   "tracks": 6,
+   "confirmed": 1,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "frame": 4,
+   "motion_rois": 0,
+   "tracks": 6,
+   "confirmed": 1,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "frame": 5,
+   "motion_rois": 0,
+   "tracks": 6,
+   "confirmed": 1,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "frame": 6,
+   "motion_rois": 1,
+   "tracks": 7,
+   "confirmed": 1,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "frame": 7,
+   "motion_rois": 0,
+   "tracks": 7,
+   "confirmed": 1,
+   "track_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  }
+ ]
+}

@@ -9,3 +9,6 @@ calibration/features.npz
 iranian-shahed-136-military-drone/
 test_*.png
 test_results.json
+
+# git worktrees (Claude Code)
+.claude/worktrees/

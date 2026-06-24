@@ -12,3 +12,7 @@ test_results.json
 
 # git worktrees (Claude Code)
 .claude/worktrees/
+
+# model weights / detector
+*.pt
+.venv

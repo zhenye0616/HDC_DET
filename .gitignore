@@ -12,3 +12,4 @@ test_results.json
 
 # git worktrees (Claude Code)
 .claude/worktrees/
+.worktrees/

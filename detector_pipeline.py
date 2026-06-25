@@ -107,7 +107,8 @@ def detect_and_match(frame_rgb, detector, bank, bright_max=BRIGHT_MAX,
         segs.append(_seg_record(d["bbox"], bscore, bverdict, pose, d["score"], bright))
         dets.append(TemporalDetection((x, y, w, h), int(w * h), "sam",
                                       score=d["score"], verdict="MATCH_LOOSE",
-                                      pose=tuple(pose)))
+                                      pose=tuple(pose), bank_score=float(bscore),
+                                      bank_verdict=bverdict))
     return segs, dets
 
 

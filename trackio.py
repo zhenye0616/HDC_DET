@@ -46,6 +46,8 @@ def _track_row(track, history):
         "score_best": None if track.score_best is None
         else round(float(track.score_best), 4),
         "verdict_best": track.verdict_best,
+        "pose": None if getattr(track, "pose_best", None) is None
+        else [round(float(p), 1) for p in track.pose_best],
         "path": history.get(track.id, []),
     }
 

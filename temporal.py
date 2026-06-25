@@ -20,9 +20,11 @@ class TemporalDetection:
     bbox: tuple            # (x, y, w, h)
     area: int
     source_stage: str      # "motion" | "sam"
-    score: float = None
-    verdict: str = None
-    pose: tuple = None     # (yaw, pitch, roll) or None
+    score: float = None    # YOLO confidence (drives kinematics/promotion)
+    verdict: str = None    # promotion signal: "MATCH_LOOSE" for a kept dark box
+    pose: tuple = None     # bank pose (yaw, pitch, roll) or None
+    bank_score: float = None    # HDC bank cosine for this box's silhouette
+    bank_verdict: str = None    # bank verdict at that cosine (STRICT/LOOSE/REJECT)
 
 
 def _center(bbox):
@@ -65,8 +67,22 @@ class Track:
     misses: int = 0
     last_missed_frame: int = -1
     state: str = "tentative"
-    score_best: float = None
-    verdict_best: str = None
+    score_best: float = None      # best bank cosine across this track's frames
+    verdict_best: str = None      # bank verdict at score_best
+    pose_best: tuple = None       # bank pose at score_best
+
+
+def _update_bank_best(t, d):
+    """Carry each track's BEST bank match (cosine + verdict + pose) across
+    frames. Independent of promotion: YOLO+dark presence promotes (via
+    _is_sam_evidence); the bank only labels. A confirmed track's score_best is
+    thus the max cosine any of its frames achieved against the bank."""
+    if d.bank_score is None:
+        return
+    if t.score_best is None or d.bank_score > t.score_best:
+        t.score_best = d.bank_score
+        t.verdict_best = d.bank_verdict
+        t.pose_best = d.pose
 
 
 class TrackManager:
@@ -157,9 +173,7 @@ class TrackManager:
             t.prototype = self._proto(t.accumulator)
         if _is_sam_evidence(d):                         # only SAM evidence promotes
             t.evidence += 1
-            if d.score is not None and (t.score_best is None
-                                        or d.score > t.score_best):
-                t.score_best, t.verdict_best = d.score, d.verdict
+        _update_bank_best(t, d)        # bank match is a label, not promotion
         if t.state == "tentative" and t.evidence >= self.promote_hits:
             t.state = "confirmed"
 
@@ -168,9 +182,8 @@ class TrackManager:
         sam = _is_sam_evidence(d)
         t = Track(id=self._next_id, center=_center(d.bbox), bbox=d.bbox,
                   last_frame=frame_idx, accumulator=acc, prototype=self._proto(acc),
-                  evidence=1 if sam else 0,
-                  score_best=d.score if sam else None,
-                  verdict_best=d.verdict if sam else None)
+                  evidence=1 if sam else 0)
+        _update_bank_best(t, d)
         self._next_id += 1
         self.tracks.append(t)
         self._rois.append(d.bbox)

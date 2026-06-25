@@ -101,3 +101,22 @@ def test_confirmed_track_decays_and_drops():
     for i in range(2, 6):                          # no detections -> misses
         tm.update([], i)
     assert tm.update([], 6) == []                  # track dropped
+
+
+def test_bank_best_tracks_max_cosine_across_frames():
+    # YOLO+dark promotes the track; the bank match is a separate per-track label
+    # that keeps the BEST cosine (and its verdict + pose) seen across frames.
+    tm = TrackManager(W, H, promote_hits=2)
+
+    def sam(x, bscore, bverdict, pose):
+        return TemporalDetection((x, 200, 60, 40), 2400, "sam",
+                                 score=0.9, verdict="MATCH_LOOSE", pose=pose,
+                                 bank_score=bscore, bank_verdict=bverdict)
+
+    tm.update([sam(100, 0.42, "REJECT", (10, 20, 30))], 0)
+    tm.update([sam(101, 0.66, "MATCH_LOOSE", (180, -60, 0))], 1)
+    t = tm.update([sam(102, 0.55, "REJECT", (0, 0, 0))], 2)[0]
+    assert t.state == "confirmed"            # promoted by YOLO+dark evidence
+    assert round(t.score_best, 2) == 0.66    # best cosine retained
+    assert t.verdict_best == "MATCH_LOOSE"   # verdict at the best cosine
+    assert t.pose_best == (180, -60, 0)      # pose at the best cosine

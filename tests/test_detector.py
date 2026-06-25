@@ -33,3 +33,25 @@ def test_box_silhouette_extracts_dark_foreground():
 def test_box_silhouette_none_on_empty_box():
     frame = np.zeros((20, 20, 3), dtype=np.uint8)
     assert box_silhouette(frame, [5, 5, 0, 0]) is None
+
+
+def test_clean_silhouette_keeps_only_largest_component():
+    import pytest
+    pytest.importorskip("cv2")
+    from detector import _clean_silhouette
+    frame = np.full((80, 80, 3), 210, dtype=np.uint8)
+    frame[34:46, 32:44] = 15        # main drone blob (dark) inside the box
+    frame[28:30, 47:49] = 15        # small disconnected speck inside the crop
+    mask = _clean_silhouette(frame, [30, 30, 18, 20], pad=3)
+    assert mask is not None
+    assert mask[40, 38]             # main blob -> foreground
+    assert not mask[28, 47]         # disconnected speck dropped (not largest CC)
+    assert mask.sum() < 18 * 20     # not the whole box
+
+
+def test_box_silhouette_falls_back_when_clean_degenerate():
+    # a uniform crop yields no usable clean mask; box_silhouette still returns
+    # the cheap fallback rather than None when there IS dark structure.
+    frame = np.full((40, 50, 3), 200, dtype=np.uint8)
+    frame[18:22, 20:26] = 20
+    assert box_silhouette(frame, [18, 16, 12, 10]) is not None

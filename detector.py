@@ -34,18 +34,22 @@ def flying_detections(rows, conf_thr=0.15, classes=FLYING_CLASSES):
     return out
 
 
-def box_silhouette(frame_rgb, bbox, pad=2, k=0.5):
-    """Cheap silhouette for the bank: dark-on-bright foreground inside the box.
-
-    Drones are dark against bright sky, so a per-crop brightness threshold gives
-    a usable mask without SAM. Returns an (H, W) bool mask, or None if empty.
-    """
+def _crop_box(frame_rgb, bbox, pad):
     H, W = frame_rgb.shape[:2]
     x, y, w, h = [int(v) for v in bbox]
     x0, y0 = max(0, x - pad), max(0, y - pad)
     x1, y1 = min(W, x + w + pad), min(H, y + h + pad)
     if x1 <= x0 or y1 <= y0:
         return None
+    return (H, W), (x0, y0, x1, y1)
+
+
+def _cheap_silhouette(frame_rgb, bbox, pad=2, k=0.5):
+    """Original silhouette: per-crop brightness threshold (mean - k*std)."""
+    box = _crop_box(frame_rgb, bbox, pad)
+    if box is None:
+        return None
+    (H, W), (x0, y0, x1, y1) = box
     crop = frame_rgb[y0:y1, x0:x1].astype(np.float32).mean(axis=2)
     thr = crop.mean() - k * crop.std()
     fg = crop < thr
@@ -54,6 +58,55 @@ def box_silhouette(frame_rgb, bbox, pad=2, k=0.5):
     mask = np.zeros((H, W), dtype=bool)
     mask[y0:y1, x0:x1] = fg
     return mask
+
+
+def _clean_silhouette(frame_rgb, bbox, pad=3):
+    """Clean silhouette for the bank: Otsu threshold + morphology + largest
+    connected component. Drones are dark on bright sky, so OTSU+INV picks the
+    dark object; opening kills speckle, closing fills holes, and keeping the
+    single largest blob drops disconnected junk. This is the quality lever that
+    lets the bank actually match (the cheap mean-k*std mask was the weak link).
+
+    Returns an (H, W) bool mask, or None if cv2 is unavailable or the mask is
+    degenerate (so callers can fall back to the cheap method).
+    """
+    try:
+        import cv2
+    except Exception:
+        return None
+    box = _crop_box(frame_rgb, bbox, pad)
+    if box is None:
+        return None
+    (H, W), (x0, y0, x1, y1) = box
+    gray = cv2.cvtColor(frame_rgb[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY)
+    _t, fg = cv2.threshold(gray, 0, 255,
+                           cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, kern, iterations=1)
+    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, kern, iterations=1)
+    n, lbl, stats, _c = cv2.connectedComponentsWithStats(fg, connectivity=8)
+    if n <= 1:
+        return None
+    big = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    comp = (lbl == big)
+    # Guard: a near-full crop means Otsu latched onto the background (bright
+    # object / low contrast) -> unreliable; a few pixels is just speckle.
+    if comp.mean() > 0.85 or int(comp.sum()) < 6:
+        return None
+    mask = np.zeros((H, W), dtype=bool)
+    mask[y0:y1, x0:x1] = comp
+    return mask
+
+
+def box_silhouette(frame_rgb, bbox, pad=3, k=0.5):
+    """Silhouette for the bank: prefer the clean Otsu+morphology+largest-CC
+    mask; fall back to the cheap brightness threshold when cv2 is unavailable or
+    the clean mask is degenerate (preserves recall). Returns (H, W) bool or None.
+    """
+    mask = _clean_silhouette(frame_rgb, bbox, pad)
+    if mask is not None:
+        return mask
+    return _cheap_silhouette(frame_rgb, bbox, pad=2, k=k)
 
 
 def bank_type(frame_rgb, bbox, bank):

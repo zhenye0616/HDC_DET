@@ -11,6 +11,7 @@ class T:
     hits = 5
     score_best = 0.81234
     verdict_best = "MATCH_STRICT"
+    pose_best = (180, -75, 0)
 
 
 def test_mask_polygon_returns_boundary_points():
@@ -43,6 +44,7 @@ def test_serialize_frame_canonical_shape_omits_explain_and_mask():
             "hits": 5,
             "score_best": 0.8123,
             "verdict_best": "MATCH_STRICT",
+            "pose": [180.0, -75.0, 0.0],
             "path": [[2, 4]],
         }],
         "confirmed": 1,

@@ -127,16 +127,6 @@
         <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#7E8B9C">{{ jobsCountStr }}</span>
       </div>
       <div style="padding:2px 16px 16px;display:flex;flex-direction:column;gap:9px">
-        <button onClick="{{ playDemo }}" style="text-align:left;background:{{ demoJob.bg }};border:1px solid {{ demoJob.border }};border-radius:6px;padding:10px 11px;cursor:pointer;display:flex;flex-direction:column;gap:7px">
-          <div style="display:flex;align-items:center;gap:8px">
-            <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#C7D2DE;font-weight:600">DEMO-CLIP</span>
-            <span style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.08em;color:#35D07F;border:1px solid rgba(53,208,127,.4);background:rgba(53,208,127,.1);padding:2px 6px;border-radius:4px">DONE</span>
-            <div style="flex:1"></div>
-            <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#7E8B9C">{{ demoJob.frac }}</span>
-          </div>
-          <div style="height:4px;background:#11161F;border-radius:3px;overflow:hidden"><div style="height:100%;width:100%;background:#35D07F;border-radius:3px"></div></div>
-          <div style="display:flex;align-items:center;gap:8px"><span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5C6878">sky_crossing · 2 UAV</span><div style="flex:1"></div><span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:#59C7DB;letter-spacing:.06em">{{ demoJob.cta }}</span></div>
-        </button>
         <sc-for list="{{ jobsView }}" as="j" hint-placeholder-count="0">
           <button onClick="{{ j.onSelect }}" style="text-align:left;background:{{ j.bg }};border:1px solid {{ j.border }};border-radius:6px;padding:10px 11px;cursor:pointer;display:flex;flex-direction:column;gap:7px">
             <div style="display:flex;align-items:center;gap:8px">
@@ -237,11 +227,7 @@
                 <div style="font-size:11.5px;color:#93A1B3;line-height:1.55;margin-top:5px">Each confirmed drone is matched to a 3,744-view Shahed bank — type + 3-D pose, view-invariant, fully explainable.</div>
               </div>
             </div>
-            <button onClick="{{ playDemo }}" style="display:flex;align-items:center;gap:11px;background:rgba(89,199,219,.14);border:1px solid rgba(89,199,219,.5);border-radius:8px;padding:13px 26px;cursor:pointer">
-              <span style="width:0;height:0;border-left:13px solid #59C7DB;border-top:8px solid transparent;border-bottom:8px solid transparent"></span>
-              <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;letter-spacing:.08em;color:#8FE3F2">PLAY DEMO CLIP</span>
-            </button>
-            <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#5C6878;text-align:center;line-height:1.6">No backend needed — the demo replays a real two-drone crossing.<br>Connect the service ({{ statusLabel }}) to submit your own clips.</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#5C6878;text-align:center;line-height:1.6">Connect the detection service ({{ statusLabel }}), then submit a clip above<br>to run detection, tracking &amp; HDC identification on real frames.</div>
           </div>
         </div>
       </sc-if>
@@ -746,29 +732,10 @@ class Component extends DCLogic {
   // ---------------- lifecycle ----------------
   componentDidMount() {
     this.connect();
-    this.loadExplain();
     this._poll = setInterval(() => this.tick(), this.pollMs());
-    // hands-free: auto-start the demo shortly after mount when offline
-    this._auto = setTimeout(() => {
-      if (!this.state.demoLoaded && !this._hasLiveRun() && this.state.tab === 'video') this.playDemo();
-    }, 1500);
   }
   componentWillUnmount() { clearInterval(this._poll); clearInterval(this._timer); clearInterval(this._chain); clearTimeout(this._auto); }
 
-  async loadExplain() {
-    try {
-      const r = await fetch('assets/explain/two_drones.json');
-      if (!r.ok) return;
-      const j = await r.json();
-      const map = {};
-      Object.keys(j).forEach(k => {
-        const blk = j[k] && j[k].sam;
-        if (!blk) return;
-        if ((blk.verdict || '').indexOf('STRICT') >= 0) map[1] = blk; else map[2] = blk;
-      });
-      this.setState({ explain: map });
-    } catch (e) {}
-  }
 
   async connect() {
     this.setState({ status: 'connecting' });
@@ -840,7 +807,7 @@ class Component extends DCLogic {
   pickVideo(e) { const f = e.target.files && e.target.files[0]; this._file = f || null; this.setState({ fileName: f ? f.name : '', uploadErr: '' }); }
 
   async submitJob() {
-    if (this.state.status !== 'live') { this.setState({ uploadErr: 'Service offline — start the backend, then retry connection. Meanwhile, play the demo clip.' }); return; }
+    if (this.state.status !== 'live') { this.setState({ uploadErr: 'Service offline — start the backend, then retry the connection.' }); return; }
     if (!this._file) { this.setState({ uploadErr: 'Choose a video file first.' }); return; }
     const f = this.state.form;
     const fd = new FormData();
@@ -871,12 +838,6 @@ class Component extends DCLogic {
   NF() { return this._hasLiveRun() ? this.state.run.frames.length : 30; }
   _hasLiveRun() { return !!(this.state.run && this.state.run.frames && this.state.run.frames.length); }
 
-  playDemo() {
-    clearTimeout(this._auto);
-    clearInterval(this._timer);
-    this.setState({ demoLoaded: true, run: null, selJobId: null, jobStatus: null, frameIdx: 0, playing: true, selTrack: null, userTouched: false, hdcStep: 0 });
-    this._timer = setInterval(() => this.advance(), 135);
-  }
   advance() {
     const n = this.NF();
     let i = (this.state.frameIdx + 1) % n;
@@ -901,49 +862,6 @@ class Component extends DCLogic {
   }
 
   // ---------------- demo run data ----------------
-  lerp(a, b, t) { return a + (b - a) * Math.max(0, Math.min(1, t)); }
-  demoState(idx) {
-    const objs = [];
-    const N = 29;
-    // --- TRACK 01 : Shahed, strict ---
-    {
-      const t = idx / N;
-      const cx = this.lerp(150, 720, t), cy = this.lerp(248, 304, t);
-      const w = this.lerp(58, 96, t), h = w * 0.92;
-      const detected = idx >= 1;
-      const evidence = Math.max(0, Math.min(3, idx - 2));
-      const state = !detected ? 'lost' : (evidence >= 3 ? 'confirmed' : 'tentative');
-      const score = Math.min(0.868, 0.63 + (idx - 1) * 0.035);
-      objs.push({ id:1, label:'01', kind:'drone', present:true, detected, cx, cy, w, h, state,
-        score: idx >= 1 ? score : 0, verdict: this.verdictOf(score), type:'Shahed-136',
-        sprite:'assets/demo/drone_a.png', spriteScale:1.85, rot:7 });
-    }
-    // --- TRACK 02 : Shahed, loose ---
-    {
-      const present = idx >= 4;
-      const t = (idx - 4) / (N - 4);
-      const cx = this.lerp(1150, 772, t), cy = this.lerp(470, 360, t);
-      const w = this.lerp(50, 66, t), h = w * 0.68;
-      const detected = idx >= 5;
-      const evidence = Math.max(0, Math.min(3, idx - 7));
-      const state = !detected ? 'lost' : (evidence >= 3 ? 'confirmed' : 'tentative');
-      const score = Math.min(0.678, 0.60 + (idx - 5) * 0.013);
-      objs.push({ id:2, label:'02', kind:'drone', present, detected: present && detected, cx, cy, w, h, state,
-        score: detected ? score : 0, verdict: this.verdictOf(score), type:'Shahed-136',
-        sprite:'assets/demo/drone_b.png', spriteScale:1.8, rot:-9 });
-    }
-    // --- TRACK 03 : bird, reject ---
-    {
-      const present = idx >= 3 && idx <= 23;
-      const cx = 392 + 118 * Math.sin(idx * 0.55), cy = 156 + 26 * Math.cos(idx * 0.8);
-      const w = 28, h = 18;
-      const detected = present && (idx % 3 !== 0);
-      const score = 0.30 + 0.07 * Math.abs(Math.sin(idx));
-      objs.push({ id:3, label:'03', kind:'bird', present, detected, cx, cy, w, h, state: detected ? 'tentative' : 'lost',
-        score, verdict:'REJECT', type:'—', sprite:'assets/demo/bird.png', spriteScale:1.4, rot:0 });
-    }
-    return objs;
-  }
 
   cornerPath(x, y, w, h, len) {
     const L = Math.max(6, Math.min(len, Math.min(w, h) * 0.32));
@@ -955,135 +873,14 @@ class Component extends DCLogic {
       'M', (x + L), b, 'L', x, b, 'L', x, (b - L)
     ].join(' ');
   }
-  boxColor(o) {
-    if (o.verdict === 'REJECT' || o.kind === 'bird') return '#6E7A8A';
-    if (o.state === 'confirmed') return o.verdict === 'MATCH_STRICT' ? '#35D07F' : '#FF8C00';
-    return '#59C7DB';
-  }
 
   // ---------------- view model ----------------
   buildVM() {
-    const S = this.state;
-    const live = this._hasLiveRun();
-    if (!S.demoLoaded && !live) return null;
-    if (live) return this.buildLiveVM();
-    return this.buildDemoVM();
+    return this._hasLiveRun() ? this.buildLiveVM() : null;
   }
 
-  buildDemoVM() {
-    const S = this.state, idx = Math.min(S.frameIdx, this.NF() - 1);
-    const W = 1280, H = 720;
-    const objs = this.demoState(idx);
-    const sprites = [], boxes = [], trails = [], hits = [];
-    let tracked = 0, confirmed = 0, identified = 0;
 
-    objs.forEach(o => {
-      if (!o.present) return;
-      // sprite
-      const sw = o.w * o.spriteScale;
-      const leftP = (o.cx / W) * 100, topP = (o.cy / H) * 100, wP = (sw / W) * 100;
-      sprites.push({ src: o.sprite, styleObj: { position:'absolute', left: leftP.toFixed(2)+'%', top: topP.toFixed(2)+'%', width: wP.toFixed(2)+'%', transform:'translate(-50%,-50%) rotate('+o.rot+'deg)', filter:'drop-shadow(0 2px 6px rgba(0,0,0,.35))', pointerEvents:'none' } });
-      if (!o.detected) return;
-      tracked += 1;
-      if (o.state === 'confirmed') confirmed += 1;
-      if (o.state === 'confirmed' && o.verdict !== 'REJECT') identified += 1;
-      const bx = o.cx - o.w / 2, by = o.cy - o.h / 2;
-      const color = this.boxColor(o);
-      const sel = S.selTrack === o.id;
-      const tentative = o.state !== 'confirmed';
-      const scoreText = o.kind === 'bird' ? 'REJECT' : (o.state === 'confirmed' ? o.score.toFixed(2) : '·····');
-      const labelText = o.label + ' · ' + scoreText;
-      const labelW = labelText.length * 7.2 + 10;
-      boxes.push({
-        x: bx, y: by, w: o.w, h: o.h, color, tw: 1.4, sw: 3,
-        dash: tentative ? '5 4' : '0', rectOp: tentative ? 0.5 : 0.9,
-        corners: this.cornerPath(bx, by, o.w, o.h, 16),
-        selected: sel, ringX: bx - 6, ringY: by - 6, ringW: o.w + 12, ringH: o.h + 12,
-        labelX: bx, labelY: by - 19, labelW, labelBg: color,
-        textX: bx + 5, textY: by - 6.5, textColor: '#06090D', labelText
-      });
-      // hit layer
-      hits.push({
-        onClick: () => this.selectTrack(o.id),
-        title: 'TRACK-' + o.label,
-        style: 'position:absolute;left:' + ((bx / W) * 100).toFixed(2) + '%;top:' + ((by / H) * 100).toFixed(2) + '%;width:' + ((o.w / W) * 100).toFixed(2) + '%;height:' + ((o.h / H) * 100).toFixed(2) + '%;background:transparent;border:none;cursor:pointer;z-index:6;padding:0'
-      });
-    });
 
-    // trails
-    [1, 2, 3].forEach(id => {
-      const pts = [];
-      for (let i = Math.max(0, idx - 9); i <= idx; i++) {
-        const oo = this.demoState(i).find(x => x.id === id);
-        if (oo && oo.present && oo.detected) pts.push(oo.cx.toFixed(0) + ',' + oo.cy.toFixed(0));
-      }
-      if (pts.length > 1) {
-        const cur = objs.find(x => x.id === id);
-        const col = cur ? this.boxColor(cur) : '#59C7DB';
-        trails.push({ points: pts.join(' '), color: col, sw: 2, dash: (cur && cur.state === 'confirmed') ? '0' : '5 5', op: 0.55 });
-      }
-    });
-
-    // scrubber + tracks list
-    const scrubber = this.demoScrubber(idx);
-    const vmTracks = this.demoTracks(idx);
-
-    return {
-      source: 'demo', aspect: '1280/720', viewBox: '0 0 1280 720', bgImg: 'assets/demo/sky.png',
-      sprites, boxes, trails, hits,
-      counts: { tracked, confirmed, identified },
-      frameNo: (idx + 1) + ' / ' + this.NF(),
-      frameSummary: tracked + ' tracked · ' + confirmed + ' confirmed · ' + identified + ' identified',
-      sourceLabel: 'DEMO · sky_crossing', tracks: vmTracks,
-      tracksSummary: confirmed + ' confirmed · ' + (tracked - confirmed) + ' tentative', scrubber
-    };
-  }
-
-  demoScrubber(idx) {
-    const n = this.NF();
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const objs = this.demoState(i);
-      const ident = objs.filter(o => o.present && o.detected && o.state === 'confirmed' && o.verdict !== 'REJECT').length;
-      const conf = objs.filter(o => o.present && o.detected && o.state === 'confirmed').length;
-      const sel = i === idx;
-      const has = ident > 0;
-      out.push({
-        onClick: () => this.setFrame(i),
-        title: 'frame ' + (i + 1) + ' · ' + conf + ' confirmed',
-        h: has ? (44 + ident * 24) + '%' : (conf > 0 ? '40%' : '24%'),
-        color: sel ? '#59C7DB' : (has ? '#35D07F' : (conf > 0 ? '#FF8C00' : '#3A4452')),
-        cap: sel ? '2px solid #8FE3F2' : 'none'
-      });
-    }
-    return out;
-  }
-
-  demoTracks(idx) {
-    const objs = this.demoState(idx).filter(o => o.present && o.detected);
-    objs.sort((a, b) => (b.state === 'confirmed' ? 1 : 0) - (a.state === 'confirmed' ? 1 : 0) || b.score - a.score);
-    return objs.map(o => {
-      const sel = this.state.selTrack === o.id;
-      const conf = o.state === 'confirmed';
-      const col = this.boxColor(o);
-      const isDrone = o.kind === 'drone';
-      const ex = this.explainFor(o.id);
-      let poseLabel = '—';
-      if (isDrone && ex && ex.pose) { const p = ex.pose; poseLabel = 'y' + Math.round(p[0]) + '° p' + Math.round(p[1]) + '° r' + Math.round(p[2]) + '°'; }
-      else if (o.kind === 'bird') poseLabel = 'no match';
-      return {
-        onSelect: () => this.selectTrack(o.id), label: o.label,
-        bg: sel ? 'rgba(89,199,219,.07)' : '#0A0E14',
-        border: sel ? 'rgba(89,199,219,.5)' : 'rgba(146,165,189,.12)',
-        dotBg: conf ? 'rgba(53,208,127,.25)' : 'transparent', dotColor: col, dotStyle: conf ? 'solid' : 'dashed',
-        stateLabel: o.kind === 'bird' ? 'reject' : o.state, stColor: col,
-        stBorder: 'rgba(' + this.vrgb(o.verdict) + ',.4)',
-        scoreStr: o.kind === 'bird' ? '—' : o.score.toFixed(3), scoreColor: col,
-        typeLabel: isDrone ? o.type : 'unmatched', typeColor: isDrone ? '#C7D2DE' : '#7E8B9C',
-        poseLabel
-      };
-    });
-  }
 
   buildLiveVM() {
     const S = this.state, run = S.run, idx = Math.min(S.frameIdx, run.frames.length - 1);
@@ -1131,72 +928,18 @@ class Component extends DCLogic {
   }
 
   // ---------------- HDC explain ----------------
-  explainFor(id) {
-    if (this.state.explain && this.state.explain[id]) return this.state.explain[id];
-    // fallback (real numbers, sil-render visuals) so the chain always renders
-    if (id === 1) return { score:0.868, verdict:'MATCH_STRICT', pose:[180,-75,0], bank_index:1884,
-      canonical_png:'assets/sil/r_y180_p-060.png', matched_png:'assets/sil/r_y180_p-060.png', hv_preview:this._fakeHV(1) };
-    if (id === 2) return { score:0.678, verdict:'MATCH_LOOSE', pose:[135,15,210], bank_index:1495,
-      canonical_png:'assets/sil/r_y135_p030.png', matched_png:'assets/sil/r_y135_p030.png', hv_preview:this._fakeHV(2) };
-    return null;
-  }
-  _fakeHV(seed) { const a = []; let s = seed * 99; for (let i=0;i<48;i++){ s = (s*9301+49297)%233280; a.push(((s/233280)-0.5)*0.028); } return a; }
 
   buildHDC(vm) {
     const S = this.state;
     if (!vm || S.selTrack == null) return { has:false, none:true, reject:false };
-    // bird / reject track
-    const isBird = vm.source === 'demo' && S.selTrack === 3;
-    if (isBird) {
-      return { has:false, none:false, reject:true, trackLabel:'03', scoreStr:'0.34',
-        vColor:'#6E7A8A', vBorder:'rgba(110,122,138,.4)', vBg:'rgba(110,122,138,.1)', verdictLabel:'REJECT',
-        rejTitle:'Best cosine below loose', rejNote:'No bank view matches this silhouette above ' + S.bank.loose.toFixed(2) + '. The track is held but never promoted to a confirmed drone — clean rejection, no false alarm.' };
-    }
-    if (vm.source === 'live') {
-      return { has:false, none:false, reject:true, trackLabel:this.pad2(S.selTrack), scoreStr:'—',
-        vColor:'#59C7DB', vBorder:'rgba(89,199,219,.4)', vBg:'rgba(89,199,219,.1)', verdictLabel:'TRACK',
-        rejTitle:'Explain not carried in batch output', rejNote:'Whole-clip runs omit the per-candidate HDC explain to stay fast. Use the SINGLE IMAGE tab on a frame to see the full silhouette → hypervector → match chain.' };
-    }
-    const ex = this.explainFor(S.selTrack);
-    if (!ex) return { has:false, none:true, reject:false };
-    const v = ex.verdict, vColor = this.vcolor(v), step = S.hdcStep;
-    const labels = ['MASK','64² CANON','10,240-D HV','COSINE','BANK MATCH'];
-    const icons = ['◧','▣','⠿','≈','◎'];
-    const nodes = labels.map((lb, i) => {
-      const lit = step >= i;
-      return { label: lb, icon: icons[i], hasConn: i < 4,
-        border: lit ? '#59C7DB' : 'rgba(146,165,189,.25)',
-        bg: lit ? 'rgba(89,199,219,.14)' : '#0A0E14',
-        iconColor: lit ? '#8FE3F2' : '#5C6878',
-        glow: lit ? '0 0 12px rgba(89,199,219,.35)' : 'none',
-        connColor: step > i ? '#59C7DB' : 'rgba(146,165,189,.18)',
-        labelColor: lit ? '#9FB1C4' : '#5C6878' };
-    });
-    const hv = ex.hv_preview || [];
-    const mx = Math.max(1e-6, ...hv.map(x => Math.abs(x)));
-    const bars = hv.map((x, i) => {
-      const mag = Math.abs(x) / mx;
-      return { h: (12 + mag * 30).toFixed(1) + 'px', color: x >= 0 ? '#59C7DB' : '#3E6E86',
-        scale: step >= 2 ? '1' : '0', delay: (i * 7) + 'ms' };
-    });
-    const pose = ex.pose || [0,0,0];
-    const yr = pose[0] * Math.PI/180, pr = pose[1] * Math.PI/180;
-    const cosW = (Math.max(0, Math.min(1, (ex.score - 0.2)/0.8)) * 100).toFixed(1) + '%';
-    return {
-      has:true, none:false, reject:false,
-      trackLabel: this.pad2(S.selTrack), typeLabel:'Shahed-136',
-      verdictLabel: this.vshort(v) === 'STRICT' ? 'MATCH · STRICT' : (this.vshort(v) === 'LOOSE' ? 'MATCH · LOOSE' : 'REJECT'),
-      vColor, vBorder:'rgba(' + this.vrgb(v) + ',.5)', vBg:'rgba(' + this.vrgb(v) + ',.12)',
-      scoreStr: ex.score.toFixed(3), nodes,
-      canonEl: React.createElement('img', { src: ex.canonical_png, style: { width:'100%', height:'100%', objectFit:'contain', imageRendering:'pixelated' } }),
-      matchedEl: React.createElement('img', { src: ex.matched_png, style: { width:'100%', height:'100%', objectFit:'contain', imageRendering:'pixelated' } }),
-      matchBorder: step >= 4 ? vColor : 'rgba(146,165,189,.18)', matchOp: step >= 4 ? '1' : '0.15',
-      bankIndex: ex.bank_index,
-      cosWidth: step >= 3 ? cosW : '0%',
-      bars, hvNote: step >= 2 ? '48 of 10,240 shown' : 'encoding…',
-      yawStr: Math.round(pose[0]) + '°', pitchStr: Math.round(pose[1]) + '°', rollStr: Math.round(pose[2]) + '°',
-      sphereX: (32 + 26 * Math.sin(yr) * Math.cos(pr)).toFixed(1), sphereY: (32 - 26 * Math.sin(pr)).toFixed(1)
-    };
+    const t = (vm.tracks || []).find(x => x.id === S.selTrack);
+    const v = t && t.verdict_best;
+    return { has:false, none:false, reject:true, trackLabel:this.pad2(S.selTrack),
+      scoreStr: (t && t.scoreStr) ? t.scoreStr : '—',
+      vColor:this.vcolor(v || 'REJECT'), vBorder:'rgba(146,165,189,.4)', vBg:'rgba(146,165,189,.1)',
+      verdictLabel: v ? this.vshort(v) : 'TRACK',
+      rejTitle:'Per-frame HDC explain not in batch output',
+      rejNote:'Whole-clip runs carry each track best bank cosine, verdict and pose (in the track list below). For the full silhouette to hypervector to match chain, use the SINGLE IMAGE tab on a frame.' };
   }
 
   // ---------------- single image ----------------
@@ -1342,7 +1085,6 @@ class Component extends DCLogic {
 
     // viewer-derived
     const counts = vm ? vm.counts : { tracked:0, confirmed:0, identified:0 };
-    const demoJob = { bg: S.demoLoaded ? 'rgba(89,199,219,.07)' : '#0A0E14', border: S.demoLoaded ? 'rgba(89,199,219,.45)' : 'rgba(146,165,189,.12)', frac: '30/30', cta: S.demoLoaded ? '▶ REPLAY' : '▶ PLAY' };
 
     return {
       goVideo:()=>this.setState({tab:'video'}), goImage:()=>this.setState({tab:'image'}), goBank:()=>this.setState({tab:'bank'}),
@@ -1356,8 +1098,8 @@ class Component extends DCLogic {
       // left
       formFields, fileLabel, fileSub, dropBorder, dropBg, pickVideo:(e)=>this.pickVideo(e),
       submitJob:()=>this.submitJob(), submitStyle, submitLabel, hasUploadErr:!!S.uploadErr, uploadErr:S.uploadErr,
-      jobsView, noJobs: jobsView.length===0, noJobsNote: live ? 'No live jobs. Submit a clip above, or replay the demo.' : 'Connect the service to list & submit jobs.',
-      jobsCountStr: (S.jobs||[]).length + ' / 10', playDemo:()=>this.playDemo(), demoJob,
+      jobsView, noJobs: jobsView.length===0, noJobsNote: live ? 'No live jobs. Submit a clip above to run detection.' : 'Connect the service to list & submit jobs.',
+      jobsCountStr: (S.jobs||[]).length + ' / 10',
       dimStr: B.dim.toLocaleString(), gammaStr: B.gamma.toFixed(1), canonStr: B.canon + '×' + B.canon,
       // center / viewer
       hasViewer, showProgress, showPitch,

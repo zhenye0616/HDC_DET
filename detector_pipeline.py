@@ -21,6 +21,8 @@ from motion import MotionProposer
 BRIGHT_MAX = 125.0          # drop boxes brighter than this (cloud-like)
 MOTION_ROI_CAP = 6          # max motion ROIs to re-check per frame (latency cap)
 ROI_PAD = 0.6               # pad a motion ROI by this fraction before re-running
+DUP_IOU = 0.5               # an ROI re-check box this close to an existing one is
+                            # the same drone -> not added (so we never duplicate)
 
 
 def _iou(a, b):
@@ -54,26 +56,21 @@ def _detect_in_roi(detector, frame_rgb, box):
     return out
 
 
-def _merge_dedupe(dets, thr=0.4):
-    """Keep highest-score box among overlapping duplicates."""
-    kept = []
-    for d in sorted(dets, key=lambda d: -d["score"]):
-        if any(_iou(d["bbox"], k["bbox"]) > thr for k in kept):
-            continue
-        kept.append(d)
-    return kept
-
-
-def _motion_assisted_boxes(frame_rgb, detector, motion_boxes):
-    """Full-frame YOLO + zoomed re-check of the largest UNCOVERED motion ROIs."""
+def _motion_assisted_boxes(frame_rgb, detector, motion_boxes, dup_iou=DUP_IOU):
+    """Full-frame YOLO (NMS-clean) + zoomed re-check of the largest UNCOVERED
+    motion ROIs. Full-frame detections are AUTHORITATIVE and never dropped --
+    YOLO's own NMS already separated distinct drones. ROI re-check boxes are
+    only ADDED when they don't duplicate an existing detection, so distinct
+    drones are never merged."""
     dets = detector.detect(frame_rgb)
     if motion_boxes:
         uncovered = [mb for mb in motion_boxes
                      if not any(_iou(mb, d["bbox"]) > 0.1 for d in dets)]
         uncovered.sort(key=lambda b: -(b[2] * b[3]))      # largest first
         for mb in uncovered[:MOTION_ROI_CAP]:
-            dets.extend(_detect_in_roi(detector, frame_rgb, mb))
-        dets = _merge_dedupe(dets)
+            for rb in _detect_in_roi(detector, frame_rgb, mb):
+                if not any(_iou(rb["bbox"], d["bbox"]) > dup_iou for d in dets):
+                    dets.append(rb)                        # add only if novel
     return dets
 
 

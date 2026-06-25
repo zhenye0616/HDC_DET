@@ -696,7 +696,7 @@ class Component extends DCLogic {
     submitting: false,
     uploadErr: '',
     fileName: '',
-    form: { fps:'6', max_long_side:'1024', conf:'0.25', max_frames:'40', start:'', end:'' },
+    form: { fps:'6', max_long_side:'1024', conf:'0.25', max_frames:'', start:'', end:'' },
     // viewer
     demoLoaded: false,
     frameIdx: 0,
@@ -982,7 +982,7 @@ class Component extends DCLogic {
 
     // form fields
     const ff = (label, key, ph) => ({ label, key, value: S.form[key], placeholder: ph, onInput:(e)=>this.setForm(key, e.target.value) });
-    const formFields = [ ff('FPS','fps','6'), ff('MAX LONG SIDE','max_long_side','1024'), ff('CONF','conf','0.25'), ff('MAX FRAMES','max_frames','40'), ff('START (s)','start','0'), ff('END (s)','end','—') ];
+    const formFields = [ ff('FPS','fps','6'), ff('MAX LONG SIDE','max_long_side','1024'), ff('CONF','conf','0.25'), ff('MAX FRAMES','max_frames','all'), ff('START (s)','start','0'), ff('END (s)','end','—') ];
     const fileLabel = S.fileName || 'Drop or choose a video';
     const fileSub = S.fileName ? 'ready to submit' : 'MP4 · MOV · WebM';
     const dropBorder = S.fileName ? 'rgba(89,199,219,.5)' : 'rgba(146,165,189,.28)';

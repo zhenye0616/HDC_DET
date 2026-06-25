@@ -609,10 +609,17 @@ def delete_video_job(job_id: str):
 
 
 # ---- serve the console itself (so http://127.0.0.1:7799/ just works) ----
-# v2 is the Claude-design console (video-job flow + image tab + bank explorer),
-# built against the /api/video/jobs contract. v1 stays reachable at /v1.
+# v3 is the current Claude-design console (SILHOUETTE-MATCH redesign: two-stage
+# detect -> HDC-identify, hands-free demo, HDC identification panel as the hero),
+# built against the same /api/video/jobs contract. v2 stays at /v2, v1 at /v1.
 @app.get("/")
 def index():
+    return FileResponse(os.path.join(CONSOLE, "Drone Detection Console v3.dc.html"),
+                        media_type="text/html")
+
+
+@app.get("/v2")
+def index_v2():
     return FileResponse(os.path.join(CONSOLE, "Drone Detection Console v2.dc.html"),
                         media_type="text/html")
 

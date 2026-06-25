@@ -356,7 +356,7 @@
             <div style="width:80px;height:80px;background:#05070A;border:1px solid rgba(89,199,219,.3);border-radius:5px;overflow:hidden;display:flex;align-items:center;justify-content:center">
               {{ hdc.canonEl }}
             </div>
-            <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.08em;color:#7E8B9C;margin-top:5px">INPUT · 64²</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.08em;color:#7E8B9C;margin-top:5px">DETECTED CROP</div>
           </div>
           <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
             <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5C6878;letter-spacing:.06em">COSINE MATCH</div>
@@ -372,11 +372,12 @@
             <div style="width:80px;height:80px;background:#05070A;border:1px solid {{ hdc.matchBorder }};border-radius:5px;overflow:hidden;display:flex;align-items:center;justify-content:center;opacity:{{ hdc.matchOp }};transition:opacity .5s">
               {{ hdc.matchedEl }}
             </div>
-            <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.08em;color:#7E8B9C;margin-top:5px">BANK #{{ hdc.bankIndex }}</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.08em;color:#7E8B9C;margin-top:5px">BANK · {{ hdc.bankIndex }}</div>
           </div>
         </div>
 
         <!-- hypervector strip -->
+        <sc-if value="{{ hdc.showHV }}" hint-placeholder-val="{{ false }}">
         <div style="background:#0A0E14;border:1px solid rgba(146,165,189,.14);border-radius:8px;padding:11px 12px;margin-bottom:11px">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
             <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;color:#8FE3F2">10,240-D RFF HYPERVECTOR</span>
@@ -389,6 +390,7 @@
             </sc-for>
           </div>
         </div>
+        </sc-if>
 
         <!-- pose readout + mini sphere -->
         <div style="display:flex;gap:10px;margin-bottom:12px">
@@ -916,14 +918,57 @@ class Component extends DCLogic {
   buildHDC(vm) {
     const S = this.state;
     if (!vm || S.selTrack == null) return { has:false, none:true, reject:false };
-    const t = (vm.tracks || []).find(x => x.id === S.selTrack);
-    const v = t && t.verdict_best;
-    return { has:false, none:false, reject:true, trackLabel:this.pad2(S.selTrack),
-      scoreStr: (t && t.scoreStr) ? t.scoreStr : '—',
-      vColor:this.vcolor(v || 'REJECT'), vBorder:'rgba(146,165,189,.4)', vBg:'rgba(146,165,189,.1)',
-      verdictLabel: v ? this.vshort(v) : 'TRACK',
-      rejTitle:'Per-frame HDC explain not in batch output',
-      rejNote:'Whole-clip runs carry each track best bank cosine, verdict and pose (in the track list below). For the full silhouette to hypervector to match chain, use the SINGLE IMAGE tab on a frame.' };
+    const run = S.run;
+    if (!run || !run.frames || !run.frames.length) return { has:false, none:true, reject:false };
+    const idx = Math.min(S.frameIdx, run.frames.length - 1);
+    const fr = run.frames[idx] || {};
+    const t = (fr.tracks || []).find(x => x.id === S.selTrack);
+    if (!t) return { has:false, none:true, reject:false };
+    const v = t.verdict_best;
+    const scoreNum = (t.score_best != null) ? t.score_best : 0;
+    if (!v || v === 'REJECT') {
+      return { has:false, none:false, reject:true, trackLabel:this.pad2(t.id),
+        scoreStr: (t.score_best != null) ? t.score_best.toFixed(3) : '—',
+        vColor:'#6E7A8A', vBorder:'rgba(110,122,138,.4)', vBg:'rgba(110,122,138,.1)', verdictLabel:'REJECT',
+        rejTitle:'Best cosine below loose',
+        rejNote:'No bank view matches this track above ' + S.bank.loose.toFixed(2) + ' across the clip — held but not identified.' };
+    }
+    const vColor = this.vcolor(v), step = S.hdcStep;
+    const pose = (t.pose && t.pose.length === 3) ? t.pose : [0,0,0];
+    const sn = this.snapPose(pose[0], pose[1]);
+    const matchedSrc = this.poseThumb(sn.y, sn.p);
+    const W = (run.header && run.header.width) || 1280, H = (run.header && run.header.height) || 720;
+    const url = (run.urls && run.urls[idx]) || '';
+    const bb = t.bbox || [0,0,0,0], bw = Math.max(1, bb[2]), bh = Math.max(1, bb[3]);
+    const canonEl = (url && bb[2] > 0)
+      ? React.createElement('div', { style:{ position:'relative', width:'100%', height:'100%', overflow:'hidden' } },
+          React.createElement('img', { src:url, style:{ position:'absolute', maxWidth:'none',
+            width:(W/bw*80)+'px', height:(H/bh*80)+'px', left:(-bb[0]/bw*80)+'px', top:(-bb[1]/bh*80)+'px' } }))
+      : null;
+    const matchedEl = React.createElement('img', { src:matchedSrc,
+      style:{ width:'100%', height:'100%', objectFit:'contain', imageRendering:'pixelated' } });
+    const labels = ['DETECT','SILHOUETTE','10,240-D HV','COSINE','BANK MATCH'], icons = ['◧','▣','⠿','≈','◎'];
+    const nodes = labels.map((lb, i2) => {
+      const lit = step >= i2;
+      return { label:lb, icon:icons[i2], hasConn:i2 < 4,
+        border: lit ? '#59C7DB' : 'rgba(146,165,189,.25)', bg: lit ? 'rgba(89,199,219,.14)' : '#0A0E14',
+        iconColor: lit ? '#8FE3F2' : '#5C6878', glow: lit ? '0 0 12px rgba(89,199,219,.35)' : 'none',
+        connColor: step > i2 ? '#59C7DB' : 'rgba(146,165,189,.18)', labelColor: lit ? '#9FB1C4' : '#5C6878' };
+    });
+    const cosW = (Math.max(0, Math.min(1, (scoreNum - 0.2)/0.8)) * 100).toFixed(1) + '%';
+    const yr = pose[0]*Math.PI/180, pr = pose[1]*Math.PI/180;
+    return {
+      has:true, none:false, reject:false, showHV:false,
+      trackLabel:this.pad2(t.id), typeLabel:'Shahed-136',
+      verdictLabel: this.vshort(v) === 'STRICT' ? 'MATCH · STRICT' : 'MATCH · LOOSE',
+      vColor, vBorder:'rgba(' + this.vrgb(v) + ',.5)', vBg:'rgba(' + this.vrgb(v) + ',.12)',
+      scoreStr: scoreNum.toFixed(3), nodes, canonEl, matchedEl,
+      matchBorder: step >= 4 ? vColor : 'rgba(146,165,189,.18)', matchOp: step >= 4 ? '1' : '0.15',
+      bankIndex: 'y' + sn.y + ' p' + (sn.p >= 0 ? '+' : '') + sn.p,
+      cosWidth: step >= 3 ? cosW : '0%', bars: [], hvNote: 'live preview in SINGLE IMAGE',
+      yawStr: Math.round(pose[0]) + '°', pitchStr: Math.round(pose[1]) + '°', rollStr: Math.round(pose[2]) + '°',
+      sphereX: (32 + 26 * Math.sin(yr) * Math.cos(pr)).toFixed(1), sphereY: (32 - 26 * Math.sin(pr)).toFixed(1)
+    };
   }
 
   // ---------------- single image ----------------

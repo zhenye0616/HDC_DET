@@ -160,11 +160,10 @@ def main():
 
         # degraded-true: sample views, degrade at full res, renormalize
         idx = RNG.choice(len(X), 250, replace=False)
-        rows_arr = np.array(rows)
         X_deg, deg_src, deg_mode = [], [], []
         for j, i in enumerate(idx):
             mask = load_alpha(os.path.join(RENDER_DIR,
-                                           rows_arr[i]["filename"]))
+                                           rows[int(i)]["filename"]))
             for mode in DEGRADE_MODES:
                 v = normalize_mask(degrade(mask, mode))
                 if v is not None:
@@ -275,7 +274,7 @@ def main():
             scores[name] = (s_deg, s_dis, auc)
 
         f_deg, f_dis, f_auc = scores["fine (1 view/mem, n=3744)"]
-        i_deg, i_dis, i_auc = scores["inclusive (90deg cells)"]
+        _, _, i_auc = scores["inclusive (90deg cells)"]
         results.append((g, scores))
         curves[g] = (ang, np.exp(-g * pair_d2))
         print(f"{g:>6} | med {np.median(neigh):.3f}        | "

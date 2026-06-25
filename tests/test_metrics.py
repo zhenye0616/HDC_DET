@@ -1,5 +1,3 @@
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import math
 from metrics import (roc_auc, recall_at, fpr_at, recommend_strict,
                      recommend_loose, youden_j)

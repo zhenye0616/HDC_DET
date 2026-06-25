@@ -6,7 +6,6 @@ from detect import COLORS
 
 MOTION_COLOR = (70, 140, 255)
 TRACK_CONFIRMED = (0, 220, 80)
-TRACK_TENTATIVE = (190, 190, 190)
 
 
 def _rect(draw, bbox, color, width=1):

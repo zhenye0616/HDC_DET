@@ -1,5 +1,3 @@
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import numpy as np
 from detector import flying_detections, box_silhouette, bank_type, FLYING_CLASSES
 

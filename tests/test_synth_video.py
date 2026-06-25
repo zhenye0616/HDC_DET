@@ -1,13 +1,5 @@
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import numpy as np
-import pytest
 from synth_video import trajectory, object_schedule
-
-needs_renders = pytest.mark.skipif(
-    not os.path.exists("renders/manifest.csv"),
-    reason="renders/ absent")
-
 
 def test_trajectory_constant_velocity():
     c = trajectory((100.0, 50.0), (10.0, -5.0), 3)

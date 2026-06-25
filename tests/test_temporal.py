@@ -1,5 +1,3 @@
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import numpy as np
 import pytest
 from temporal import TemporalDetection, feature_columns, TrackManager, UNKNOWN_POSE

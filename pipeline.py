@@ -80,7 +80,6 @@ def process_sequence(frames, gen, bank, on_frame=None, generate_lock=None,
     tm_kwargs = {} if sam_every <= 1 else {"max_misses": max(5, 2 * sam_every)}
     tracker = TrackManager(w, h, **tm_kwargs)
     history = {}
-    final_tracks = []
 
     def process_one(index, frame, tracker_index):
         motion_boxes = motion.update(frame)

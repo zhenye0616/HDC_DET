@@ -32,7 +32,7 @@ class Track:
     verdict_best = "MATCH_STRICT"
 
 
-def _job(server, tmp_path, job_id="abc12345"):
+def _job(tmp_path, job_id="abc12345"):
     job_dir = tmp_path / job_id
     job_dir.mkdir()
     return {
@@ -60,7 +60,7 @@ def _job(server, tmp_path, job_id="abc12345"):
 
 
 def test_run_video_job_state_machine_done(monkeypatch, tmp_path, srv):
-    job = _job(srv, tmp_path)
+    job = _job(tmp_path)
     srv.JOBS[job["job_id"]] = job
     monkeypatch.setattr(srv, "_estimate_total", lambda job: 1)
     monkeypatch.setattr(srv, "_job_frames",
@@ -83,7 +83,7 @@ def test_run_video_job_state_machine_done(monkeypatch, tmp_path, srv):
 
 
 def test_run_video_job_state_machine_error(monkeypatch, tmp_path, srv):
-    job = _job(srv, tmp_path)
+    job = _job(tmp_path)
     srv.JOBS[job["job_id"]] = job
     monkeypatch.setattr(srv, "_estimate_total", lambda job: 1)
     monkeypatch.setattr(srv.detect, "make_mask_generator",
@@ -99,7 +99,7 @@ def test_run_video_job_state_machine_error(monkeypatch, tmp_path, srv):
 
 def test_max_queued_jobs_rejects_before_upload(tmp_path, srv):
     srv.MAX_QUEUED_JOBS = 1
-    srv.JOBS["busy"] = dict(_job(srv, tmp_path, "busy"), status="queued")
+    srv.JOBS["busy"] = dict(_job(tmp_path, "busy"), status="queued")
     client = TestClient(srv.app)
     r = client.post("/api/video/jobs",
                     files={"video": ("clip.mp4", b"video", "video/mp4")})
@@ -108,8 +108,8 @@ def test_max_queued_jobs_rejects_before_upload(tmp_path, srv):
 
 def test_retention_eviction_deletes_oldest_finished(tmp_path, srv):
     srv.MAX_RETAINED_JOBS = 1
-    old = _job(srv, tmp_path, "old")
-    new = _job(srv, tmp_path, "new")
+    old = _job(tmp_path, "old")
+    new = _job(tmp_path, "new")
     old.update(status="done", created=1.0)
     new.update(status="error", created=2.0)
     srv.JOBS["old"] = old
@@ -121,7 +121,7 @@ def test_retention_eviction_deletes_oldest_finished(tmp_path, srv):
 
 
 def test_delete_running_returns_409(tmp_path, srv):
-    srv.JOBS["run"] = dict(_job(srv, tmp_path, "run"), status="running")
+    srv.JOBS["run"] = dict(_job(tmp_path, "run"), status="running")
     client = TestClient(srv.app)
     r = client.delete("/api/video/jobs/run")
     assert r.status_code == 409

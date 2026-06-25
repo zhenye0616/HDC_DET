@@ -11,16 +11,7 @@ import os
 import numpy as np
 
 from temporal import TrackManager, TemporalDetection
-
-
-def _iou(a, b):
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
-    iy = max(0, min(ay + ah, by + bh) - max(ay, by))
-    inter = ix * iy
-    union = aw * ah + bw * bh - inter
-    return inter / union if union > 0 else 0.0
+from evalcore import bbox_iou
 
 
 def score_tracking(gt, predicted):
@@ -31,7 +22,7 @@ def score_tracking(gt, predicted):
     gt_visible, matched = {}, {}
     for gframe, pframe in zip(gt, predicted):
         pairs = sorted(
-            ((_iou(g["bbox"], p["bbox"]), gi, pi)
+            ((bbox_iou(g["bbox"], p["bbox"]), gi, pi)
              for gi, g in enumerate(gframe) for pi, p in enumerate(pframe)),
             key=lambda x: -x[0])
         used_g, used_p, frame_match = set(), set(), {}

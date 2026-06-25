@@ -24,6 +24,7 @@ import io
 import os
 import queue
 import shutil
+import json
 import tempfile
 import threading
 import time
@@ -40,7 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONSOLE = os.path.join(HERE, "console")
 RENDERS = os.path.join(HERE, "renders")
 
-import detect  # noqa: F401  (applies the SAM-on-MPS float64 monkeypatch + build_sam)
+import detect  # applies the SAM-on-MPS float64 monkeypatch + build_sam
 from hdc import (Bank, normalize_mask, STRICT_THRESHOLD, LOOSE_THRESHOLD,
                  CANON, DIM, GAMMA)
 from motion import MotionProposer
@@ -169,7 +170,7 @@ app = FastAPI(title="SILHOUETTE-MATCH backend")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                    allow_headers=["*"])
 
-SESSIONS = {}   # session id -> {"motion","tracker","history","frame"}
+SESSIONS = {}   # session id -> {"motion","tracker","history"}
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 JOB_QUEUE = queue.Queue()
@@ -310,7 +311,6 @@ def _run_video_job(job_id):
         process_sequence(frames, gen, BANK, on_frame=on_frame,
                          generate_lock=GEN_LOCK,
                          sam_every=job["params"].get("sam_every", 1))
-        width = height = None
         with JOBS_LOCK:
             current = JOBS.get(job_id, {})
             width, height = current.get("width"), current.get("height")
@@ -327,7 +327,6 @@ def _run_video_job(job_id):
             "frames": rows,
         }
         with open(os.path.join(job["dir"], "run.json"), "w") as f:
-            import json
             json.dump(run, f, indent=1)
         _set_job(job_id, status="done", processed_frames=len(rows),
                  total_frames=len(rows))
@@ -407,7 +406,7 @@ async def detect_one(image: UploadFile = File(...)):
 def track_start():
     sid = uuid.uuid4().hex[:8]
     SESSIONS[sid] = {"motion": MotionProposer(), "tracker": None,
-                     "history": {}, "frame": 0}
+                     "history": {}}
     return {"session": sid}
 
 
@@ -417,7 +416,7 @@ async def track_frame(frame: UploadFile = File(...),
     arr, (w, h) = _read_image(await frame.read())
     sess = SESSIONS.get(session)
     if sess is None:
-        sess = {"motion": MotionProposer(), "tracker": None, "history": {}, "frame": 0}
+        sess = {"motion": MotionProposer(), "tracker": None, "history": {}}
         if session:
             SESSIONS[session] = sess
     if sess["tracker"] is None:
@@ -571,7 +570,6 @@ def get_video_run(job_id: str):
     if not os.path.exists(run_path):
         raise HTTPException(status_code=404, detail="run not found")
     with open(run_path) as f:
-        import json
         run = json.load(f)
     run["frame_urls"] = [
         f"/api/video/jobs/{job_id}/frames/{i}"

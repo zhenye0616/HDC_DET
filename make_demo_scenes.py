@@ -24,7 +24,7 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from evalcore import bbox_iou, score_segments, MIN_AREA, MAX_FRAC, IOU_HIT
+from evalcore import bbox_iou, score_segments
 
 W, H = 1280, 720
 FOG_COLOR = np.float32([205, 206, 210])

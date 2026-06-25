@@ -1,5 +1,4 @@
-import os, sys, hashlib
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+import os, hashlib
 import numpy as np
 import vsa
 

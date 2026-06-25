@@ -700,13 +700,10 @@ class Component extends DCLogic {
     fileName: '',
     form: { fps:'6', max_long_side:'1024', conf:'0.25', max_frames:'', start:'', end:'' },
     // viewer
-    demoLoaded: false,
     frameIdx: 0,
     playing: false,
     selTrack: null,
-    userTouched: false,
     hdcStep: 0,
-    explain: null,
     // single image
     imgResult: null,
     imgErr: '',
@@ -722,7 +719,7 @@ class Component extends DCLogic {
     this.connect();
     this._poll = setInterval(() => this.tick(), this.pollMs());
   }
-  componentWillUnmount() { clearInterval(this._poll); clearInterval(this._timer); clearInterval(this._chain); clearTimeout(this._auto); }
+  componentWillUnmount() { clearInterval(this._poll); clearInterval(this._timer); clearInterval(this._chain); }
 
 
   async connect() {
@@ -786,7 +783,7 @@ class Component extends DCLogic {
       const base = this.api();
       this.setState({
         run: { id, header: j.header || {}, frames: j.frames || [], urls: (j.frame_urls || []).map(u => base + u) },
-        demoLoaded: false, frameIdx: 0, selTrack: null, userTouched: false, playing: false
+        frameIdx: 0, selTrack: null, playing: false
       });
     } catch (e) {}
   }
@@ -807,12 +804,12 @@ class Component extends DCLogic {
       if (r.status === 429) { this.setState({ submitting: false, uploadErr: 'Queue full (max 4 active). Wait for a job to finish.' }); return; }
       if (!r.ok) throw new Error('bad');
       const j = await r.json();
-      this.setState({ submitting: false, selJobId: j.job_id, run: null, demoLoaded: false, jobStatus: { job_id: j.job_id, status: j.status || 'queued', processed_frames: 0, total_frames: 0 } });
+      this.setState({ submitting: false, selJobId: j.job_id, run: null, jobStatus: { job_id: j.job_id, status: j.status || 'queued', processed_frames: 0, total_frames: 0 } });
       this.refreshJobs();
     } catch (e) { this.setState({ submitting: false, uploadErr: 'Submit failed — is the detection service running?' }); }
   }
 
-  selectJob(id) { this.setState({ selJobId: id, run: null, jobStatus: null, demoLoaded: false, frameIdx: 0, selTrack: null, userTouched: false }); this.tick(); }
+  selectJob(id) { this.setState({ selJobId: id, run: null, jobStatus: null, frameIdx: 0, selTrack: null }); this.tick(); }
   async deleteJob(id) {
     try {
       const r = await fetch(this.api() + '/api/video/jobs/' + id, { method: 'DELETE' });
@@ -840,8 +837,8 @@ class Component extends DCLogic {
   nextFrame() { this.setFrame(this.state.frameIdx + 1); }
   prevFrame() { this.setFrame(this.state.frameIdx - 1); }
 
-  selectTrack(id, auto) {
-    this.setState({ selTrack: id, userTouched: auto ? this.state.userTouched : true, hdcStep: 0 });
+  selectTrack(id) {
+    this.setState({ selTrack: id, hdcStep: 0 });
     clearInterval(this._chain);
     let s = 0;
     this._chain = setInterval(() => { s += 1; this.setState({ hdcStep: s }); if (s >= 5) clearInterval(this._chain); }, 170);
@@ -907,7 +904,7 @@ class Component extends DCLogic {
         h: has ? (44 + Math.min(c,3) * 16) + '%' : '24%', color: sel ? '#59C7DB' : (has ? '#35D07F' : '#3A4452'), cap: sel ? '2px solid #8FE3F2' : 'none' };
     });
     return { source: 'live', aspect: W + '/' + H, viewBox: '0 0 ' + W + ' ' + H, bgImg: run.urls[idx] || '',
-      sprites: [], boxes, trails, hits, counts: { tracked, confirmed, identified },
+      boxes, trails, hits, counts: { tracked, confirmed, identified },
       frameNo: (idx+1) + ' / ' + run.frames.length, frameSummary: tracked + ' tracked · ' + confirmed + ' confirmed · ' + identified + ' identified',
       sourceLabel: 'RUN · ' + run.id.slice(0,8), tracks: vmTracks,
       tracksSummary: confirmed + ' confirmed · ' + (tracked - confirmed) + ' tentative', scrubber };
@@ -955,7 +952,7 @@ class Component extends DCLogic {
         iconColor: lit ? '#8FE3F2' : '#5C6878', glow: lit ? '0 0 12px rgba(89,199,219,.35)' : 'none',
         connColor: step > i2 ? '#59C7DB' : 'rgba(146,165,189,.18)', labelColor: lit ? '#9FB1C4' : '#5C6878' };
     });
-    const cosW = (Math.max(0, Math.min(1, (scoreNum - 0.2)/0.8)) * 100).toFixed(1) + '%';
+    const cosW = this.gauge(scoreNum);
     const yr = pose[0]*Math.PI/180, pr = pose[1]*Math.PI/180;
     return {
       has:true, none:false, reject:false, showHV:false,
@@ -1040,7 +1037,7 @@ class Component extends DCLogic {
     const hasViewer = !!vm;
     const js = S.jobStatus;
     const jobActive = !!js && (js.status === 'queued' || js.status === 'running' || js.status === 'error') && !this._hasLiveRun();
-    const showProgress = live && jobActive && !!S.selJobId && !S.demoLoaded;
+    const showProgress = live && jobActive && !!S.selJobId;
     const showPitch = !hasViewer && !showProgress;
 
     let progColor='#59C7DB', progStatus='—', progHeadline='', progSub='', progPct='0%', progFrac='0 / 0', progIdShort='', progIsError=false, progError='';
@@ -1059,7 +1056,6 @@ class Component extends DCLogic {
     const imgDropLabel = S.detecting ? 'Detecting…' : 'Drop or choose an image';
     const imgDropBorder = S.detecting ? 'rgba(89,199,219,.5)' : 'rgba(146,165,189,.28)';
     const imgDropBg = S.detecting ? 'rgba(89,199,219,.05)' : '#0A0E14';
-    const scenePresets = [];
     let hasImg=false, noImg=true, imgSrc='', imgAspect='16/9', imgViewBox='0 0 1280 720', imgSourceLabel='', imgCaption='', imgPolys=[], imgBoxes=[], imgCandidates=[], imgCandCountStr='0', imgNoCands=true, imgNoCandTitle='', imgNoCandNote='';
     if (ir) {
       hasImg=true; noImg=false; imgSrc=ir.img; imgAspect=(ir.w||1280)+'/'+(ir.h||720); imgViewBox='0 0 '+(ir.w||1280)+' '+(ir.h||720);
@@ -1117,7 +1113,7 @@ class Component extends DCLogic {
       stIdColor: counts.identified>0 ? '#8FE3F2' : '#5C6878',
       vmAspect: vm?vm.aspect:'1280/720', vmViewBox: vm?vm.viewBox:'0 0 1280 720',
       vmBgEl: (vm && vm.bgImg) ? React.createElement('img', { src: vm.bgImg, style: { position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover' } }) : null,
-      vmSpriteEls: vm ? React.createElement(React.Fragment, null, vm.sprites.map((s,i) => React.createElement('img', { key:i, src:s.src, style:s.styleObj }))) : null,
+      vmSpriteEls: null,
       vmBoxes: vm?vm.boxes:[], vmTrails: vm?vm.trails:[], vmHits: vm?vm.hits:[],
       vmScrubber: vm?vm.scrubber:[], vmTracks: vm?vm.tracks:[], tracksSummary: vm?vm.tracksSummary:'',
       frameNoStr: vm?vm.frameNo:'—', frameSummary: vm?vm.frameSummary:'', vmSourceLabel: vm?vm.sourceLabel:'',
@@ -1125,7 +1121,7 @@ class Component extends DCLogic {
       // hdc
       hdc, hdcNone: hdc.none, hdcReject: hdc.reject,
       // single image
-      imgDropLabel, imgDropBorder, imgDropBg, onDetectFile:(e)=>this.onDetectFile(e), hasImgErr:!!S.imgErr, imgErr:S.imgErr, scenePresets,
+      imgDropLabel, imgDropBorder, imgDropBg, onDetectFile:(e)=>this.onDetectFile(e), hasImgErr:!!S.imgErr, imgErr:S.imgErr,
       hasImg, noImg, imgSrc, imgAspect, imgViewBox, imgSourceLabel, imgCaption, imgPolys, imgBoxes,
       imgCandidates, imgCandCountStr, imgNoCands, imgNoCandTitle, imgNoCandNote,
       // bank

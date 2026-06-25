@@ -37,7 +37,8 @@ def main():
         if (i + 1) % 500 == 0:
             print(f"  {i + 1}/{len(rows)}")
 
-    M = enc.encode(np.stack(feats))
+    F = np.stack(feats)
+    M = enc.encode(F)
     bank = Bank(M, np.array(poses), enc)
     bank.save(OUT)
     print(f"bank saved: {OUT}  ({M.shape[0]} memories x {M.shape[1]} dims, "
@@ -48,7 +49,6 @@ def main():
     # (Euler degeneracies + bilateral symmetry make these unavoidable
     # and harmless: detection is unaffected, pose is ambiguous only up
     # to the silhouette symmetry group, which Stage 3 resolves).
-    F = np.stack(feats)
     sims = M @ M.T
     np.fill_diagonal(sims, -1)
     runner = sims.argmax(axis=1)

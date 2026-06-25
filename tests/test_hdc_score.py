@@ -1,7 +1,5 @@
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import numpy as np
-from hdc import Bank, RFFEncoder, normalize_mask, STRICT_THRESHOLD
+from hdc import Bank, RFFEncoder, normalize_mask
 
 
 def _tiny_bank():
@@ -25,7 +23,7 @@ def test_score_matches_legacy_expression():
 def test_query_score_equals_score_and_pose_from_argmax():
     bank, masks = _tiny_bank()
     q = masks[1]
-    score, verdict, pose = bank.query(q)
+    score, _, pose = bank.query(q)
     assert score == bank.score(q)
     si = bank._score_and_index(q)
     assert si is not None and pose == tuple(bank.poses[si[1]])

@@ -1,5 +1,3 @@
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from evalcore import bbox_iou, assign_segment, score_segments, MIN_AREA
 
 

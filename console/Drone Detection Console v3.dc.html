@@ -485,20 +485,6 @@
         </sc-if>
       </div>
       <div style="padding:6px 16px 8px;display:flex;align-items:center;gap:8px;border-top:1px solid rgba(146,165,189,.1)">
-        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;color:#5C6878;text-transform:uppercase">Verified demo scenes</div>
-      </div>
-      <div style="padding:2px 16px 16px;display:flex;flex-direction:column;gap:8px">
-        <sc-for list="{{ scenePresets }}" as="sp" hint-placeholder-count="8">
-          <button onClick="{{ sp.onClick }}" style="text-align:left;display:flex;align-items:center;gap:11px;background:{{ sp.bg }};border:1px solid {{ sp.border }};border-radius:6px;padding:8px 10px;cursor:pointer">
-            <div style="width:46px;height:28px;flex:none;border-radius:3px;background-size:cover;background-position:center;background-image:url('{{ sp.thumb }}')"></div>
-            <div style="flex:1;min-width:0">
-              <div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#C7D2DE">{{ sp.name }}</div>
-              <div style="font-size:10px;color:#7E8B9C;margin-top:1px">{{ sp.tag }}</div>
-            </div>
-            <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:{{ sp.scoreColor }}">{{ sp.scoreStr }}</span>
-          </button>
-        </sc-for>
-        <div style="font-size:10px;color:#5C6878;line-height:1.6;margin-top:4px">Real verified scores from the offline gate. Connect the service to drop your own image for full silhouette polygons &amp; pose.</div>
       </div>
     </aside>
 
@@ -520,7 +506,7 @@
           </div>
         </sc-if>
         <sc-if value="{{ noImg }}" hint-placeholder-val="{{ false }}">
-          <div style="text-align:center;color:#7E8B9C;font-size:13px">Pick a demo scene or drop an image to detect.</div>
+          <div style="text-align:center;color:#7E8B9C;font-size:13px">Drop an image to run detection, tracking &amp; HDC identification.</div>
         </sc-if>
       </div>
     </main>
@@ -711,7 +697,7 @@ class Component extends DCLogic {
     uploadErr: '',
     fileName: '',
     form: { fps:'6', max_long_side:'1024', conf:'0.25', max_frames:'40', start:'', end:'' },
-    // demo viewer
+    // viewer
     demoLoaded: false,
     frameIdx: 0,
     playing: false,
@@ -834,7 +820,7 @@ class Component extends DCLogic {
     } catch (e) {}
   }
 
-  // ---------------- demo transport ----------------
+  // ---------------- transport ----------------
   NF() { return this._hasLiveRun() ? this.state.run.frames.length : 30; }
   _hasLiveRun() { return !!(this.state.run && this.state.run.frames && this.state.run.frames.length); }
 
@@ -842,8 +828,6 @@ class Component extends DCLogic {
     const n = this.NF();
     let i = (this.state.frameIdx + 1) % n;
     this.setState({ frameIdx: i });
-    // hands-free: auto-select track 1 once it confirms
-    if (!this.state.userTouched && this.state.selTrack == null && this.state.demoLoaded && i >= 7 && i <= 26) this.selectTrack(1, true);
   }
   togglePlay() {
     if (this.state.playing) { clearInterval(this._timer); this.setState({ playing: false }); return; }
@@ -861,7 +845,7 @@ class Component extends DCLogic {
     this._chain = setInterval(() => { s += 1; this.setState({ hdcStep: s }); if (s >= 5) clearInterval(this._chain); }, 170);
   }
 
-  // ---------------- demo run data ----------------
+  // ---------------- viewer helpers ----------------
 
   cornerPath(x, y, w, h, len) {
     const L = Math.max(6, Math.min(len, Math.min(w, h) * 0.32));
@@ -943,22 +927,10 @@ class Component extends DCLogic {
   }
 
   // ---------------- single image ----------------
-  scenes() {
-    return [
-      { name:'clear_strict',   img:'assets/scenes/clear_strict.png',   tag:'clear · mid drone',     box:[412,168,92,96],  score:0.848, caption:'Clear sky, mid-size drone — single strict match.' },
-      { name:'clear_birds',    img:'assets/scenes/clear_birds.png',    tag:'clear · 4 birds',       box:[533,243,88,82],  score:0.843, caption:'Clear sky, drone among birds — drone matches strict, birds reject.' },
-      { name:'overcast_birds', img:'assets/scenes/overcast_birds.png', tag:'overcast · birds',      box:[604,201,90,88],  score:0.855, caption:'Overcast, drone + birds — strict match holds, clean rejects.' },
-      { name:'fog_loose',      img:'assets/scenes/fog_loose.png',      tag:'fog · loose band',      box:[585,255,96,40],  score:0.696, caption:'Fog — score drops into the loose band. Track & re-query (lenient segmentation preset).' },
-      { name:'tiny_target',    img:'assets/scenes/tiny_target.png',    tag:'≈32px · range floor',   box:[628,344,34,22],  score:0.709, caption:'≈32 px target near the practical range floor — still flagged loose+.' },
-      { name:'two_drones',     img:'assets/scenes/two_drones.png',     tag:'2 poses',               box:[366,148,96,118], score:0.868, caption:'Two drones, different poses — the bank covers the pose sphere.', box2:[905,344,78,46], score2:0.678 },
-      { name:'hard_pose',      img:'assets/scenes/hard_pose.png',      tag:'edge-on',               box:[556,300,120,34], score:0.698, caption:'Near edge-on pose — weakest silhouette, still flagged.' },
-      { name:'birds_only',     img:'assets/scenes/birds_only.png',     tag:'no drone',              box:null,             score:null,  caption:'Birds only — everything rejects. No false alarm.' }
-    ];
-  }
   async onDetectFile(e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    if (this.state.status !== 'live') { this.setState({ imgErr: 'Service offline — connect to run /api/detect on your own image. Demo scenes below work offline.' }); return; }
+    if (this.state.status !== 'live') { this.setState({ imgErr: 'Service offline — connect the backend to run /api/detect on your own image.' }); return; }
     const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(file); });
     this.setState({ detecting: true, imgErr: '' });
     const fd = new FormData(); fd.append('image', file);
@@ -968,12 +940,6 @@ class Component extends DCLogic {
       const j = await r.json();
       this.setState({ detecting: false, imgResult: { img: dataUrl, w: j.width, h: j.height, segments: j.segments || [], name: file.name, caption: 'Uploaded image — ' + (j.segments||[]).length + ' scored segment(s).', offline: false } });
     } catch (err) { this.setState({ detecting: false, imgErr: 'Detect failed — service error.' }); }
-  }
-  loadScene(sc) {
-    const segs = [];
-    if (sc.box) segs.push({ bbox: sc.box, score: sc.score, verdict: this.verdictOf(sc.score), pose: null, polygon: null, area: null });
-    if (sc.box2) segs.push({ bbox: sc.box2, score: sc.score2, verdict: this.verdictOf(sc.score2), pose: null, polygon: null, area: null });
-    this.setState({ imgResult: { img: sc.img, w: 1280, h: 720, segments: segs, name: sc.name, caption: sc.caption, offline: true } });
   }
 
   // ---------------- helpers ----------------
@@ -1048,12 +1014,7 @@ class Component extends DCLogic {
     const imgDropLabel = S.detecting ? 'Detecting…' : 'Drop or choose an image';
     const imgDropBorder = S.detecting ? 'rgba(89,199,219,.5)' : 'rgba(146,165,189,.28)';
     const imgDropBg = S.detecting ? 'rgba(89,199,219,.05)' : '#0A0E14';
-    const scenePresets = this.scenes().map(sc => {
-      const v = sc.score != null ? this.verdictOf(sc.score) : 'REJECT';
-      return { onClick:()=>this.loadScene(sc), thumb:sc.img, name:sc.name, tag:sc.tag,
-        bg:(ir&&ir.name===sc.name)?'rgba(89,199,219,.07)':'#0A0E14', border:(ir&&ir.name===sc.name)?'rgba(89,199,219,.4)':'rgba(146,165,189,.12)',
-        scoreStr: sc.score!=null?sc.score.toFixed(3):'reject', scoreColor: sc.score!=null?this.vcolor(v):'#6E7A8A' };
-    });
+    const scenePresets = [];
     let hasImg=false, noImg=true, imgSrc='', imgAspect='16/9', imgViewBox='0 0 1280 720', imgSourceLabel='', imgCaption='', imgPolys=[], imgBoxes=[], imgCandidates=[], imgCandCountStr='0', imgNoCands=true, imgNoCandTitle='', imgNoCandNote='';
     if (ir) {
       hasImg=true; noImg=false; imgSrc=ir.img; imgAspect=(ir.w||1280)+'/'+(ir.h||720); imgViewBox='0 0 '+(ir.w||1280)+' '+(ir.h||720);

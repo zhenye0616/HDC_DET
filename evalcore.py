@@ -1,8 +1,7 @@
-"""Shared per-frame measurement core for the demo gate and the validation gate.
+"""Shared per-frame measurement core for generated masks and validation data.
 
-`score_segments` is PURE (no torch/SAM import): it takes already-produced
-segments plus an injected score function, so it is unit-testable without
-loading models. `score_frame` is the thin wrapper that runs SAM.
+`score_segments` is pure: it takes already-produced segments plus an injected
+score function, so it is unit-testable without loading models.
 
 Geometry constants and bbox_iou live here (the single home) so both this
 module and make_demo_scenes share one definition without a circular import.
@@ -59,23 +58,3 @@ def score_segments(segments, regions, score_fn, frame_area):
         out.append({"bbox": seg["bbox"], "score": s,
                     "assigned": label, "region_idx": idx})
     return out
-
-
-def score_frame(labeled_frame, sam_model, bank):
-    """Thin wrapper: run SAM with the frame's policy, then score_segments.
-    SAM imported locally so importing this module stays torch-free."""
-    from segment_anything import SamAutomaticMaskGenerator
-
-    sl = labeled_frame.sam
-    gen = SamAutomaticMaskGenerator(
-        sam_model, points_per_side=32,
-        pred_iou_thresh=sl["pred_iou"],
-        stability_score_thresh=sl["stability"],
-        min_mask_region_area=0)
-    masks = gen.generate(labeled_frame.image)
-    frame_area = labeled_frame.image.shape[0] * labeled_frame.image.shape[1]
-    segments = [{"mask": m["segmentation"],
-                 "bbox": tuple(int(b) for b in m["bbox"]),
-                 "area": int(m["area"])} for m in masks]
-    return score_segments(segments, labeled_frame.regions, bank.score,
-                          frame_area)

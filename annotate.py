@@ -1,9 +1,9 @@
 """Annotated-frame renderer for video ingestion output."""
 from PIL import Image, ImageDraw
 
-from detect import COLORS
 
-
+COLORS = {"MATCH_STRICT": (0, 200, 0), "MATCH_LOOSE": (255, 140, 0),
+          "REJECT": (140, 140, 140)}
 MOTION_COLOR = (70, 140, 255)
 TRACK_CONFIRMED = (0, 220, 80)
 
@@ -14,21 +14,17 @@ def _rect(draw, bbox, color, width=1):
 
 
 def render_frame(frame_rgb, motion_boxes, seg_records, tracks, history):
-    img = Image.fromarray(frame_rgb).convert("RGB")
+    # fromarray already copies RGB uint8 data into a new "RGB" image.
+    img = Image.fromarray(frame_rgb)
     draw = ImageDraw.Draw(img)
 
-    # Signal only: bank matches + confirmed tracks. Motion boxes, SAM REJECTs,
-    # and tentative tracks are suppressed so genuine targets aren't buried.
-    for seg in seg_records:
-        if seg["verdict"] == "REJECT":
-            continue
-        color = COLORS.get(seg["verdict"], COLORS["REJECT"])
-        _rect(draw, seg["bbox"], color, width=3)
-
-    # Object boxes only: confirmed-track bbox, no history trails or id labels.
+    # Clean operator view: no motion boxes, proposal boxes, trails, or labels.
+    # Draw HDC non-reject candidates even before temporal confirmation; the
+    # track state still separates candidate display from confirmed identity.
     for t in tracks:
-        if t.state != "confirmed":
+        verdict = getattr(t, "verdict_best", None)
+        if verdict not in ("MATCH_STRICT", "MATCH_LOOSE"):
             continue
-        _rect(draw, t.bbox, TRACK_CONFIRMED, width=2)
+        _rect(draw, t.bbox, COLORS.get(verdict, TRACK_CONFIRMED), width=2)
 
     return img

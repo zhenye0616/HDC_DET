@@ -83,6 +83,55 @@ class Bank:
         i = int(np.argmax(sims))
         return float(sims[i]), i
 
+    def _topk_entries(self, sims, k):
+        n = len(sims)
+        k = max(1, min(int(k), n))
+        idx = np.argpartition(-sims, k - 1)[:k]
+        idx = idx[np.argsort(-sims[idx])]
+        out = []
+        for i in idx:
+            score = float(sims[i])
+            if score >= STRICT_THRESHOLD:
+                verdict = "MATCH_STRICT"
+            elif score >= LOOSE_THRESHOLD:
+                verdict = "MATCH_LOOSE"
+            else:
+                verdict = "REJECT"
+            out.append({
+                "score": score,
+                "verdict": verdict,
+                "pose": tuple(self.poses[int(i)]),
+                "index": int(i),
+            })
+        return out
+
+    def topk(self, mask, k=12):
+        """Binary mask -> top-K HDC candidates with score, verdict, pose, index."""
+        v = normalize_mask(mask)
+        if v is None:
+            return []
+        sims = self.M @ self.encoder.encode(v)[0]
+        return self._topk_entries(sims, k)
+
+    def topk_batch(self, masks, k=12):
+        """`topk` for many masks at once: one batched encode plus one bank
+        matmul instead of a GEMV pair per mask. Returns one candidate list per
+        input mask ([] for empty masks). Scores can differ from per-mask
+        `topk` in the last float32 ULP (GEMM vs GEMV kernels)."""
+        vecs, cols = [], []
+        for i, mask in enumerate(masks):
+            v = normalize_mask(mask)
+            if v is not None:
+                vecs.append(v)
+                cols.append(i)
+        out = [[] for _ in masks]
+        if not vecs:
+            return out
+        sims = self.M @ self.encoder.encode(np.stack(vecs)).T   # (n_mem, n)
+        for col, i in enumerate(cols):
+            out[i] = self._topk_entries(sims[:, col], k)
+        return out
+
     def score(self, mask):
         """Raw best similarity score (no thresholds). None for empty mask."""
         r = self._score_and_index(mask)

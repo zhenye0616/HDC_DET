@@ -70,16 +70,30 @@ def test_motion_alone_does_not_spawn():
 
 
 def test_motion_sustains_sam_track_without_promoting():
-    # A SAM detection (even a REJECT silhouette) spawns a track; subsequent
+    # One accepted SAM detection spawns a tentative track; subsequent
     # motion proposals continue it kinematically but never accumulate evidence,
     # so it stays tentative forever.
     tm = TrackManager(W, H, promote_hits=2)
-    tracks = tm.update([sam_reject(100, 200)], 0)        # SAM REJECT spawns
+    tracks = tm.update([det(100, 200, stage="sam")], 0)
     assert len(tracks) == 1
     for i in range(1, 5):
         d = TemporalDetection((100 + 30 * i, 200, 60, 40), 2400, "motion")
         tracks = tm.update([d], i)                        # motion sustains
-    assert tracks[0].state == "tentative" and tracks[0].evidence == 0
+    assert tracks[0].state == "tentative" and tracks[0].evidence == 1
+
+
+def test_sam_reject_does_not_spawn_noise_track():
+    tm = TrackManager(W, H)
+    assert tm.update([sam_reject(100, 200)], 0) == []
+
+
+def test_point_match_does_not_spawn_or_promote_track():
+    tm = TrackManager(W, H)
+    point = TemporalDetection((100, 200, 60, 40), 2400, "sam",
+                              score=0.54, verdict="MATCH_POINT",
+                              pose=(0, -90, 30),
+                              bank_score=0.54, bank_verdict="REJECT")
+    assert tm.update([point], 0) == []
 
 
 def test_two_stage_miss_is_counted_once_per_frame():
@@ -102,7 +116,7 @@ def test_confirmed_track_decays_and_drops():
 
 
 def test_bank_best_tracks_max_cosine_across_frames():
-    # YOLO+dark promotes the track; the bank match is a separate per-track label
+    # SAM2+HDC evidence promotes the track; the bank match is kept per track.
     # that keeps the BEST cosine (and its verdict + pose) seen across frames.
     tm = TrackManager(W, H, promote_hits=2)
 
@@ -114,7 +128,7 @@ def test_bank_best_tracks_max_cosine_across_frames():
     tm.update([sam(100, 0.42, "REJECT", (10, 20, 30))], 0)
     tm.update([sam(101, 0.66, "MATCH_LOOSE", (180, -60, 0))], 1)
     t = tm.update([sam(102, 0.55, "REJECT", (0, 0, 0))], 2)[0]
-    assert t.state == "confirmed"            # promoted by YOLO+dark evidence
+    assert t.state == "confirmed"            # promoted by SAM2+HDC evidence
     assert round(t.score_best, 2) == 0.66    # best cosine retained
     assert t.verdict_best == "MATCH_LOOSE"   # verdict at the best cosine
     assert t.pose_best == (180, -60, 0)      # pose at the best cosine

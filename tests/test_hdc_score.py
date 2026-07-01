@@ -35,3 +35,30 @@ def test_empty_mask_returns_none():
     assert bank._score_and_index(empty) is None
     assert bank.score(empty) is None
     assert bank.query(empty) is None
+    assert bank.topk(empty) == []
+
+
+def test_topk_returns_sorted_candidates_with_indices():
+    bank, masks = _tiny_bank()
+    out = bank.topk(masks[0], k=2)
+
+    assert len(out) == 2
+    assert out[0]["score"] >= out[1]["score"]
+    assert out[0]["index"] == 0
+    assert out[0]["pose"] == tuple(bank.poses[0])
+
+
+def test_topk_batch_matches_per_mask_topk():
+    bank, masks = _tiny_bank()
+    empty = np.zeros((20, 20), bool)
+    queries = [masks[0], empty, masks[1]]
+
+    batched = bank.topk_batch(queries, k=2)
+
+    assert batched[1] == []
+    for q, got in ((masks[0], batched[0]), (masks[1], batched[2])):
+        single = bank.topk(q, k=2)
+        assert [c["index"] for c in got] == [c["index"] for c in single]
+        assert [c["verdict"] for c in got] == [c["verdict"] for c in single]
+        for g, s in zip(got, single):
+            assert abs(g["score"] - s["score"]) < 1e-6

@@ -154,14 +154,26 @@ def frames_from_video(path, fps=None, start=None, end=None, max_frames=None,
     indices = sampled_indices(total, native_fps, fps=fps, start=start, end=end,
                               max_frames=max_frames)
 
+    # Random-access seeks force a re-decode from the nearest keyframe, so
+    # nearby indices are reached by grab()-ing forward instead; only large or
+    # backward jumps fall back to a positional seek.
+    max_grab_gap = 64
+
     def read_video():
+        pos = None   # source index the decoder will return next, if known
         try:
             for idx in indices:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-                ok, frame = cap.read()
+                if pos is None or idx < pos or idx - pos > max_grab_gap:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+                    pos = idx
+                while pos < idx and cap.grab():
+                    pos += 1
+                ok, frame = (cap.read() if pos == idx else (False, None))
                 if not ok:
                     warnings.warn(f"skipping undecodable video frame {idx}")
+                    pos = None
                     continue
+                pos = idx + 1
                 yield idx, cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         finally:
             cap.release()

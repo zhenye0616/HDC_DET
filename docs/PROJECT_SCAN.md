@@ -12,7 +12,7 @@ The project is a **shape-only drone detector**: SAM segments a frame → each si
 
 - **Spatial** (per-frame SAM→HDC): `detect.py`, `app.py`, `hdc.py`, `bank.npz`. Mature, verified.
 - **Temporal** (tracking): `motion.py` + `temporal.py` VSA `TrackManager`, tentative→confirmed lifecycle. Prototype, verified **in isolation** on synthetic tracks.
-- **Web console + backend** (`server.py` + `console/*.dc.html`): the live-demo path. Already has **working video upload**, a 4-stage pipeline view, an A/B "SAM vs filled-box" explainer, and a fully-offline STANDBY mode.
+- **Web console + backend** (`server.py` + `console/Drone Detection Console.dc.html`): the live-demo path. Already has **working video upload**, a 4-stage pipeline view, an A/B "SAM vs filled-box" explainer, and a fully-offline STANDBY mode.
 
 **Three facts dominate every near-term decision:**
 
@@ -428,5 +428,4 @@ No spec yet for super-resolution or Stage 3.
 6. **Device-routing change is complete and safe to commit independently** of the console work.
 
 *Note: `Slides - Drone Detection.pptx` has no extractable text (image/diagram-only slides).*
-
 

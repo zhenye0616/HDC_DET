@@ -1,19 +1,23 @@
-"""Full temporal-path e2e over synthetic, image-directory, or video sources.
+"""Motion-guided SAM2 temporal-path e2e over synthetic, image, or video sources.
 
-SAM runs full-frame every processed frame. Motion boxes are location/timing
-proposals only; only SAM silhouettes reach the HDC bank.
+Motion ROIs become SAM2 box/point prompts; only those localized silhouettes
+reach the HDC bank.
 """
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
 
 from hdc import Bank
-import detect  # noqa: F401  (MPS float64 monkeypatch + build_sam)
 from annotate import render_frame
 from framesource import frames_from_dir, frames_from_video, video_info
+from motion import DEFAULT_ROI_EXPAND, SAM2_QUALITY_MOTION_KWARGS, MotionROITracker
 from pipeline import process_sequence
+from point_match import PointMatcher
+from runtime_device import pick_device
+from sam2_guided import build_motion_guided_sam2
 from trackio import serialize_frame
 
 
@@ -71,13 +75,11 @@ def main():
     ap.add_argument("--end", type=float, default=None)
     ap.add_argument("--max-frames", type=int, default=None)
     ap.add_argument("--max-long-side", type=int, default=1024)
-    ap.add_argument("--pred-iou", type=float, default=0.88)
-    ap.add_argument("--stability", type=float, default=0.92)
-    ap.add_argument("--points-per-side", type=int, default=32,
-                    help="SAM seed grid; 16 is ~3x faster, validate recall")
     ap.add_argument("--sam-every", type=int, default=1,
-                    help="discovery beats: run full-frame SAM every N frames "
+                    help="discovery beats: run motion-guided SAM2 every N frames "
                          "(tracker coasts on motion between beats)")
+    ap.add_argument("--roi-expand", type=float, default=DEFAULT_ROI_EXPAND,
+                    help="SAM2 motion ROI padding per side, as a fraction of the motion box")
     ap.add_argument("--device", default=None)
     ap.add_argument("--out-dir", default="track_video_out")
     ap.add_argument("--out", default=None,
@@ -85,16 +87,30 @@ def main():
     args = ap.parse_args()
     if _source_count(args) != 1:
         ap.error("exactly one of --scenario, --frames-dir, or --video is required")
+    if not math.isfinite(args.roi_expand) or not (0.05 <= args.roi_expand <= 1.0):
+        ap.error("--roi-expand must be a finite value between 0.05 and 1.0")
 
     os.makedirs(args.out_dir, exist_ok=True)
     frames_dir = os.path.join(args.out_dir, "frames")
     os.makedirs(frames_dir, exist_ok=True)
 
-    device = detect.pick_device(args.device)
+    device = pick_device(args.device)
     frames, source, native_fps = _input_frames(args)
-    gen = detect.build_sam(device, pred_iou=args.pred_iou, stability=args.stability,
-                           points_per_side=args.points_per_side)
+    gen = build_motion_guided_sam2(device=device)
+    motion = MotionROITracker(
+        **SAM2_QUALITY_MOTION_KWARGS,
+        expand_frac=args.roi_expand,
+        # The CLI never publishes motion_debug, so skip the console heatmap.
+        publish_motion_field=False,
+    )
     bank = Bank.load("bank.npz")
+    try:
+        point_matcher = PointMatcher.from_render_dir(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "renders"))
+    except Exception as exc:
+        print(f"point matcher disabled: {exc}")
+        point_matcher = None
 
     rows = []
     dims = {"width": None, "height": None}
@@ -112,13 +128,18 @@ def main():
               f"{confirmed} confirmed")
 
     process_sequence(frames, gen, bank, on_frame=on_frame,
-                     sam_every=args.sam_every)
+                     sam_every=args.sam_every,
+                     motion=motion,
+                     point_matcher=point_matcher)
     header = {
         "source": source,
         "frame_count": len(rows),
         "width": dims["width"],
         "height": dims["height"],
-        "sam": {"pred_iou": args.pred_iou, "stability": args.stability},
+        "mode": "sam2",
+        "sam": {"backend": "sam2",
+                "sam_every": args.sam_every,
+                "roi_expand": args.roi_expand},
         "device": device,
     }
     run = {"header": header, "frames": rows}

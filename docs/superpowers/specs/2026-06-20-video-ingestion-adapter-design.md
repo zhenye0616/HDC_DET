@@ -17,8 +17,6 @@ Goal: feed the **existing** detection/tracking pipeline real pixels — a video 
 
 ## Invariants honored
 
-- **LD-1:** only full-frame SAM silhouettes reach `Bank.query`. Motion ROIs remain location/timing only. The filled-ROI A/B (`server.py:_explain_ab`) stays quarantined as an ablation — it is **never** included in video-job output and never becomes track evidence.
-- Device via `detect.pick_device()`; SAM via the new generator-construction split (below); MPS float64 monkeypatch via `import detect`.
 - Shape-only matching; no color/texture/background leak.
 - **Single shared SAM model** in the server process. **All** SAM execution — the existing `/api/detect` + `/api/track/frame` handlers *and* the new video worker — is serialized under one `GEN_LOCK`. Video jobs additionally run one-at-a-time on a single worker thread.
 

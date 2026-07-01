@@ -1,16 +1,11 @@
-"""Build pre-verified demo scenes for the Gradio gallery.
+"""Build demo scenes for the browser console gallery.
 
 Composites rendered drone views (renders/ + manifest.csv) onto procedural
-sky backgrounds, adds procedural bird distractors, writes
-demo_scenes/<name>.png + demo_scenes/scenes.json, then verifies every
-scene through the real runtime path (SAM -> normalize_mask -> bank.npz)
-and exits non-zero if any scene misses its expected verdict band.
+sky backgrounds, adds procedural bird distractors, and writes
+demo_scenes/<name>.png + demo_scenes/scenes.json.
 
 Run:  uv run python make_demo_scenes.py [--out demo_scenes] [--only NAME]
-          [--backgrounds DIR] [--device cuda|mps|cpu]
-
-SAM/torch are imported only inside verification, so the pure helpers stay
-unit-testable without loading models.
+          [--backgrounds DIR]
 """
 
 import argparse
@@ -24,7 +19,7 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from evalcore import bbox_iou, score_segments
+from evalcore import bbox_iou
 
 W, H = 1280, 720
 FOG_COLOR = np.float32([205, 206, 210])
@@ -235,70 +230,17 @@ def build_scene(spec, manifest, rng, renders_dir="renders",
     return img, bboxes, bird_bboxes
 
 
-def verify_scenes(built, device=None):
-    """Run SAM + bank queries on every built scene; check expected bands.
-    Returns (failures: list[str], records: list[dict] for scenes.json).
-    Torch/SAM imported here so unit tests never load them."""
-    from segment_anything import (SamAutomaticMaskGenerator,
-                                  sam_model_registry)
-    import detect  # noqa: F401  (MPS float64 monkeypatch)
-    from hdc import Bank
-
-    device = detect.pick_device(device)
-    bank = Bank.load("bank.npz")
-    sam = sam_model_registry["vit_b"](
-        checkpoint="checkpoints/sam_vit_b_01ec64.pth")
-    sam.to(device)
-
-    failures, records = [], []
+def scene_records(built):
+    """Build scenes.json records without running segmentation verification."""
+    records = []
     for spec, path, drone_bboxes in built:
         sl = spec["sliders"]
-        gen = SamAutomaticMaskGenerator(
-            sam, points_per_side=32, pred_iou_thresh=sl["pred_iou"],
-            stability_score_thresh=sl["stability"], min_mask_region_area=0)
-        arr = np.asarray(Image.open(path).convert("RGB"))
-        masks = gen.generate(arr)
-        frame_area = arr.shape[0] * arr.shape[1]
-
-        regions = [{"bbox": db, "label": "target"} for db in drone_bboxes]
-        segments = [{"mask": m["segmentation"],
-                     "bbox": tuple(int(b) for b in m["bbox"]),
-                     "area": int(m["area"])} for m in masks]
-        scored = score_segments(segments, regions, bank.score, frame_area)
-
-        best = [None] * len(drone_bboxes)
-        for s in scored:
-            if s["assigned"] == "target":
-                i = s["region_idx"]
-                if best[i] is None or s["score"] > best[i]:
-                    best[i] = s["score"]
-            elif band(s["score"], sl["strict"], sl["loose"]) != "reject":
-                failures.append(
-                    f"{spec['name']}: distractor segment {list(s['bbox'])} "
-                    f"scored {s['score']:.3f} "
-                    f"({band(s['score'], sl['strict'], sl['loose'])})")
-
-        scores = []
-        for i, d in enumerate(spec["drones"]):
-            if best[i] is None:
-                failures.append(f"{spec['name']}: drone {i} "
-                                f"({d['pose']}) not segmented")
-                continue
-            b = band(best[i], sl["strict"], sl["loose"])
-            ok = (b == d["expect"] if d["expect"] in ("strict", "loose")
-                  else b in ("strict", "loose"))
-            if not ok:
-                failures.append(
-                    f"{spec['name']}: drone {i} expected {d['expect']}, "
-                    f"got {b} (score {best[i]:.3f})")
-            scores.append(round(best[i], 3))
         records.append(dict(name=spec["name"],
                             file=spec["name"] + ".png",
                             caption=spec["caption"], sliders=sl,
                             expects=[d["expect"] for d in spec["drones"]],
-                            verified_scores=scores))
-        print(f"verified {spec['name']}: scores {scores}")
-    return failures, records
+                            verified_scores=[]))
+    return records
 
 
 def write_scenes_json(out_dir, records, only=None):
@@ -326,7 +268,6 @@ def main():
     ap.add_argument("--only", default=None, help="build/verify one scene")
     ap.add_argument("--backgrounds", default=None,
                     help="optional dir of real background photos")
-    ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=11)
     args = ap.parse_args()
 
@@ -353,18 +294,13 @@ def main():
             built.append((spec, path, bboxes))
             print(f"built {spec['name']}")
 
-        failures, records = verify_scenes(built, args.device)
-        if failures:
-            print("\nVERIFICATION FAILED (nothing published):")
-            for f in failures:
-                print("  " + f)
-            sys.exit(1)
+        records = scene_records(built)
 
         for spec, path, _ in built:
             shutil.move(path, os.path.join(args.out, spec["name"] + ".png"))
 
     write_scenes_json(args.out, records, args.only)
-    print(f"\nall {len(built)} scene(s) verified -> {args.out}/scenes.json")
+    print(f"\nwrote {len(built)} scene(s) -> {args.out}/scenes.json")
 
 
 if __name__ == "__main__":

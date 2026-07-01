@@ -20,8 +20,8 @@ class TemporalDetection:
     bbox: tuple            # (x, y, w, h)
     area: int
     source_stage: str      # "motion" | "sam"
-    score: float = None    # YOLO confidence (drives kinematics/promotion)
-    verdict: str = None    # promotion signal: "MATCH_LOOSE" for a kept dark box
+    score: float = None    # segment confidence or HDC score
+    verdict: str = None    # promotion signal: MATCH_STRICT/MATCH_LOOSE only
     pose: tuple = None     # bank pose (yaw, pitch, roll) or None
     bank_score: float = None    # HDC bank cosine for this box's silhouette
     bank_verdict: str = None    # bank verdict at that cosine (STRICT/LOOSE/REJECT)
@@ -34,7 +34,8 @@ def _center(bbox):
 
 def _is_sam_evidence(d):
     """Only SAM loose/strict detections count as confirmation evidence.
-    Motion proposals and SAM REJECTs propose/continue tracks but never promote."""
+    Motion proposals and point-only matches can continue tracks but never
+    promote them."""
     return d.source_stage == "sam" and d.verdict in ("MATCH_STRICT", "MATCH_LOOSE")
 
 
@@ -74,8 +75,8 @@ class Track:
 
 def _update_bank_best(t, d):
     """Carry each track's BEST bank match (cosine + verdict + pose) across
-    frames. Independent of promotion: YOLO+dark presence promotes (via
-    _is_sam_evidence); the bank only labels. A confirmed track's score_best is
+    frames. Independent of promotion: SAM2+HDC evidence promotes (via
+    _is_sam_evidence). A confirmed track's score_best is
     thus the max cosine any of its frames achieved against the bank."""
     if d.bank_score is None:
         return
@@ -146,9 +147,9 @@ class TrackManager:
         for di, d in enumerate(dets):
             if di in assigned_d:
                 continue
-            if d.source_stage != "sam":
+            if d.source_stage != "sam" or not _is_sam_evidence(d):
                 continue        # motion proposes location only; never spawns
-            self._spawn(d, hvs[di], frame_idx)        # novel SAM silhouette -> ROI
+            self._spawn(d, hvs[di], frame_idx)        # novel HDC-accepted silhouette
 
         # Per-frame miss: a track touched this frame (associated or spawned) has
         # last_frame==frame_idx; last_missed_frame makes this idempotent across

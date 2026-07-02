@@ -74,10 +74,11 @@ def test_discovery_beats_runs_sam_every_n_frames(monkeypatch):
     # while cheap motion runs every frame and the tracker coasts between.
     calls = []
     sam_count = {"n": 0}
+    tracker_kwargs = {}
 
     class FakeTracker:
         def __init__(self, w, h, **kwargs):
-            self.kwargs = kwargs
+            tracker_kwargs.update(kwargs)
 
         def update(self, detections, frame_idx):
             stage = detections[0].source_stage if detections else "none"
@@ -105,6 +106,10 @@ def test_discovery_beats_runs_sam_every_n_frames(monkeypatch):
     assert sam_frames == [0, 3]               # SAM only on beats
     assert sam_count["n"] == 2
     assert seen == [0, 1, 2, 3, 4]            # every frame still rendered
+    # Between beats the tracker coasts, so both the miss horizon and the
+    # display-freshness window must scale with the beat interval.
+    assert tracker_kwargs["max_misses"] == 6
+    assert tracker_kwargs["display_max_sam_age"] == 3
 
 
 def test_process_sequence_passes_point_matches_to_new_callback(monkeypatch):

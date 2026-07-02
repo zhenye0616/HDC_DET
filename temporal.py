@@ -67,6 +67,9 @@ class Track:
     evidence: int = 0        # SAM loose/strict hits - the only thing that promotes
     misses: int = 0
     last_missed_frame: int = -1
+    anchor_center: tuple = None   # center at the last SAM association (bbox owner)
+    anchor_frame: int = 0         # frame of that association
+    pos_fresh: bool = True        # bbox recently SAM-observed -> display-worthy
     state: str = "tentative"
     score_best: float = None      # best bank cosine across this track's frames
     verdict_best: str = None      # bank verdict at score_best
@@ -89,11 +92,12 @@ def _update_bank_best(t, d):
 class TrackManager:
     def __init__(self, W, H, dim=4096, levels=16, assoc_thr=0.5,
                  gate_radius=120.0, promote_hits=3, max_misses=5, budget=256,
-                 seed=7, use_shape_token=True):
+                 seed=7, use_shape_token=True, display_max_sam_age=2):
         self.W, self.H, self.dim = W, H, dim
         self.assoc_thr, self.gate_radius = assoc_thr, gate_radius
         self.promote_hits, self.max_misses, self.budget = (
             promote_hits, max_misses, budget)
+        self.display_max_sam_age = int(display_max_sam_age)
         self.use_shape_token = use_shape_token
         self.rng = vsa.make_rng(seed)
         self.roles = vsa.map_random(dim, self.rng, N_FEATURES)
@@ -158,15 +162,42 @@ class TrackManager:
             if t.last_frame != frame_idx and t.last_missed_frame != frame_idx:
                 t.misses += 1
                 t.last_missed_frame = frame_idx
+                self._coast(t, frame_idx)
 
         self.tracks = [t for t in self.tracks if t.misses <= self.max_misses]
         self._enforce_budget()
+        for t in self.tracks:
+            t.pos_fresh = (frame_idx - t.anchor_frame) <= self.display_max_sam_age
         return list(self.tracks)
 
+    def _coast(self, t, frame_idx):
+        """Recenter the SAM-owned bbox at the velocity-predicted position.
+
+        Anchored at the last SAM association, so repeat calls within one frame
+        (the pipeline's motion-then-sam stage pattern) are idempotent."""
+        gap = frame_idx - t.anchor_frame
+        cx = t.anchor_center[0] + t.velocity[0] * gap
+        cy = t.anchor_center[1] + t.velocity[1] * gap
+        w, h = t.bbox[2], t.bbox[3]
+        x = min(max(cx - w / 2.0, 0), max(0, self.W - w))
+        y = min(max(cy - h / 2.0, 0), max(0, self.H - h))
+        t.bbox = (int(round(x)), int(round(y)), w, h)
+        t.center = _center(t.bbox)
+
     def _associate(self, t, d, hv, sim, frame_idx):
-        dc = _center(d.bbox)
-        t.velocity = (dc[0] - t.center[0], dc[1] - t.center[1])
-        t.center, t.bbox, t.last_frame = dc, d.bbox, frame_idx
+        if d.source_stage == "sam":
+            dc = _center(d.bbox)
+            gap = frame_idx - t.anchor_frame
+            if gap > 0:
+                t.velocity = ((dc[0] - t.anchor_center[0]) / gap,
+                              (dc[1] - t.anchor_center[1]) / gap)
+            t.center, t.bbox = dc, d.bbox
+            t.anchor_center, t.anchor_frame = dc, frame_idx
+        else:
+            # Motion continues the track but never overwrites the SAM-owned
+            # bbox: the expanded prompt ROI is a search window, not the object.
+            self._coast(t, frame_idx)
+        t.last_frame = frame_idx
         t.hits += 1
         t.misses = 0
         if sim >= self.assoc_thr:                      # strengthen prototype
@@ -181,9 +212,11 @@ class TrackManager:
     def _spawn(self, d, hv, frame_idx):
         acc = hv.astype(np.int64)
         sam = _is_sam_evidence(d)
-        t = Track(id=self._next_id, center=_center(d.bbox), bbox=d.bbox,
+        c = _center(d.bbox)
+        t = Track(id=self._next_id, center=c, bbox=d.bbox,
                   last_frame=frame_idx, accumulator=acc, prototype=self._proto(acc),
-                  evidence=1 if sam else 0)
+                  evidence=1 if sam else 0,
+                  anchor_center=c, anchor_frame=frame_idx)
         _update_bank_best(t, d)
         self._next_id += 1
         self.tracks.append(t)

@@ -25,6 +25,8 @@ def render_frame(frame_rgb, motion_boxes, seg_records, tracks, history):
         verdict = getattr(t, "verdict_best", None)
         if verdict not in ("MATCH_STRICT", "MATCH_LOOSE"):
             continue
+        if not getattr(t, "pos_fresh", True):
+            continue          # coasting without recent SAM support
         _rect(draw, t.bbox, COLORS.get(verdict, TRACK_CONFIRMED), width=2)
 
     return img

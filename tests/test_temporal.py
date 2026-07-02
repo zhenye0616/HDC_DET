@@ -115,6 +115,75 @@ def test_confirmed_track_decays_and_drops():
     assert tm.update([], 6) == []                  # track dropped
 
 
+def motion_det(x, y, w=160, h=120):
+    # Fat expanded prompt ROI, the shape MotionROITracker actually emits.
+    return TemporalDetection((x, y, w, h), w * h, "motion")
+
+
+def test_motion_association_preserves_sam_owned_bbox():
+    # Motion continues a track kinematically but must never replace the
+    # SAM-owned bbox with the expanded prompt ROI.
+    tm = TrackManager(W, H)
+    tm.update([det(100, 200)], 0)                    # SAM spawn (100,200,60,40)
+    t = tm.update([motion_det(60, 160)], 1)[0]       # fat ROI associates
+    assert tuple(t.bbox[2:]) == (60, 40)             # size still SAM-owned
+    assert t.misses == 0 and t.hits == 2             # track was continued
+
+
+def test_bbox_coasts_by_velocity_on_miss():
+    tm = TrackManager(W, H)
+    tm.update([det(100, 200)], 0)
+    tm.update([det(140, 200)], 1)                    # velocity (40, 0)
+    t = tm.update([], 2)[0]                          # miss frame
+    assert tuple(t.bbox) == (180, 200, 60, 40)       # coasted one step
+    t = tm.update([], 3)[0]
+    assert tuple(t.bbox) == (220, 200, 60, 40)       # keeps coasting
+
+
+def test_motion_association_coasts_along_sam_velocity():
+    tm = TrackManager(W, H)
+    tm.update([det(100, 200)], 0)
+    tm.update([det(140, 200)], 1)                    # velocity (40, 0)
+    t = tm.update([motion_det(120, 170)], 2)[0]      # lagging fat ROI
+    assert tuple(t.bbox) == (180, 200, 60, 40)       # coasted, not the ROI box
+
+
+def test_within_frame_two_stage_update_keeps_per_frame_velocity():
+    # Frame 1 runs motion then SAM at the same frame_idx (the pipeline's beat
+    # pattern); velocity must reflect frame-to-frame object motion, not the
+    # within-frame delta between the motion ROI center and the SAM center.
+    tm = TrackManager(W, H)
+    tm.update([det(100, 200)], 0)
+    tm.update([motion_det(80, 170)], 1)              # stage 1: motion
+    t = tm.update([det(140, 200)], 1)[0]             # stage 2: SAM, same frame
+    assert t.velocity == (40.0, 0.0)
+
+
+def test_coasting_bbox_stays_inside_frame():
+    tm = TrackManager(W, H)
+    tm.update([det(1100, 200)], 0)
+    tm.update([det(1180, 200)], 1)                   # velocity (80, 0) toward edge
+    t = None
+    for f in range(2, 6):
+        t = tm.update([], f)[0]
+    assert t.bbox[0] >= 0 and t.bbox[0] + t.bbox[2] <= W
+
+
+def test_pos_fresh_reflects_sam_recency():
+    # A coasted box is display-worthy only while SAM re-observed it recently;
+    # motion-sustained tracks go stale after display_max_sam_age frames.
+    tm = TrackManager(W, H, display_max_sam_age=2)
+    t = tm.update([det(100, 200)], 0)[0]
+    assert t.pos_fresh                               # SAM this frame
+    for f in (1, 2):
+        t = tm.update([motion_det(80, 170)], f)[0]
+        assert t.pos_fresh                           # within grace window
+    t = tm.update([motion_det(80, 170)], 3)[0]
+    assert not t.pos_fresh                           # coasting unsupported
+    t = tm.update([det(200, 200)], 4)[0]             # SAM re-observes
+    assert t.pos_fresh
+
+
 def test_bank_best_tracks_max_cosine_across_frames():
     # SAM2+HDC evidence promotes the track; the bank match is kept per track.
     # that keeps the BEST cosine (and its verdict + pose) seen across frames.

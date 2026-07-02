@@ -910,6 +910,7 @@ class Component extends DCLogic {
         trails.push({ points: t.path.map(p => p.join(',')).join(' '), color:'#59C7DB', sw:1.7, dash:'5 5', op:.55 });
       }
       if (!isTrackMatch(t)) return;
+      if (t.pos_fresh === false) return;   // coasted box without recent SAM support
       const bb = t.bbox || [0,0,0,0], color = t.verdict_best === 'MATCH_STRICT' ? '#35D07F' : '#FF8C00';
       const sel = S.selTrack === t.id;
       boxes.push({ x: bb[0], y: bb[1], w: bb[2], h: bb[3], color, tw: sel ? 1.9 : 1.2, sw: sel ? 2.4 : 1.6, dash: '0', rectOp: sel ? 0.76 : 0.42,

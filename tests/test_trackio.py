@@ -45,9 +45,18 @@ def test_serialize_frame_canonical_shape_omits_explain_and_mask():
             "score_best": 0.8123,
             "verdict_best": "MATCH_STRICT",
             "pose": [180.0, -75.0, 0.0],
+            "pos_fresh": True,
             "path": [[2, 4]],
         }],
         "confirmed": 1,
     }
     assert "explain" not in row["segments"][0]
     assert "mask" not in row["segments"][0]
+
+
+def test_serialize_frame_carries_stale_position_flag():
+    class Stale(T):
+        pos_fresh = False
+
+    row = serialize_frame(0, [], [], [Stale()], {})
+    assert row["tracks"][0]["pos_fresh"] is False

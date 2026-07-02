@@ -208,7 +208,10 @@ def process_sequence(frames, gen, bank, on_frame=None, generate_lock=None,
     h, w = first_frame.shape[:2]
     sam_every = max(1, int(sam_every or 1))
     motion = motion or MotionProposer()
-    tm_kwargs = {} if sam_every <= 1 else {"max_misses": max(5, 2 * sam_every)}
+    tm_kwargs = {} if sam_every <= 1 else {
+        "max_misses": max(5, 2 * sam_every),
+        "display_max_sam_age": max(2, sam_every),
+    }
     tracker = TrackManager(w, h, **tm_kwargs)
     history = {}
     pass_point_matches = (

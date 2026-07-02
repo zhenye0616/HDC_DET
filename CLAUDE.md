@@ -29,7 +29,12 @@ Important files:
 uv run python server.py
 uv run python track_video.py --video live_shahed-136.mp4 --fps 6 --max-long-side 1024
 uv run python -m pytest
+uv run python pack_runtime.py   # build HDC_Det_runtime_<date>.zip (runtime-only distro)
 ```
+
+Never hand-roll the runtime zip: `pack_runtime.py` computes the python file
+set from the import graph (a hand-rolled 2026-07-01 zip shipped without
+`roi_zoom.py` and crashed on the first video job).
 
 SAM2 loading is handled by `sam2_guided.py`. Configure either local SAM2 files with
 `HDC_SAM2_CHECKPOINT` and `HDC_SAM2_MODEL_CFG`, or use `HDC_SAM2_HF_MODEL`

@@ -17,3 +17,9 @@ test_results.json
 # model weights / detector
 *.pt
 .venv
+
+# local artifacts (kept on disk, not in git)
+.DS_Store
+*.mp4
+HDC_Det_runtime*.zip
+motion_track_*_out/

@@ -9,6 +9,15 @@ SAM2 weights can be downloaded again by the SAM2 package/Hugging Face loader.
 
 ## Run
 
+Easiest: double-click the launcher for your platform. It installs `uv` if
+needed, installs every package from `uv.lock`, starts the server, and opens
+the console in your browser.
+
+- Windows: `run_demo.bat` (needs Git installed for the SAM2 package)
+- macOS: `run_demo.command`
+
+Or manually:
+
 ```bash
 uv sync --frozen
 uv run python server.py

@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# runtime data (large, local-only)
+data/renders/
+data/renders.zip
+data/checkpoints/
+data/bank.npz
+data/calibration/features.npz
+data/iranian-shahed-136-military-drone/
+
+# git worktrees (Claude Code)
+.claude/worktrees/
+.worktrees/
+
+# model weights / detector
+*.pt
+
+# local artifacts (kept on disk, not in git)
+.DS_Store
+*.mp4
+HDC_Det_runtime*.zip
+motion_track_*_out/
+track_video_out/

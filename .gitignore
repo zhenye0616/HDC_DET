@@ -1,25 +1,112 @@
+# Python and local tooling
 __pycache__/
 *.pyc
 .venv/
-renders/
-renders.zip
-checkpoints/
-bank.npz
-calibration/features.npz
-iranian-shahed-136-military-drone/
-test_*.png
-test_results.json
+.pytest_cache/
 
-# git worktrees (Claude Code)
+# Local worktrees
 .claude/worktrees/
 .worktrees/
 
-# model weights / detector
+# Model weights and generated bank payloads. Keep the small manifests/rules
+# beside these files reviewable; the binary arrays are rebuilt or supplied
+# separately.
 *.pt
-.venv
+data/checkpoints/**
+data/**/*.npz
+data/renders*.zip
+data/iranian-shahed-136-military-drone/**
+data/*.manifest.csv
+data/banks/*.manifest.csv
+data/bank_sources/**/*.manifest.csv
+data/video_rule.prededupe.json
+data/calibration/features.npz
 
-# local artifacts (kept on disk, not in git)
+# Generated render pixels. Recipes and manifests remain eligible for source
+# control (for example manifest.csv and render_config.json).
+data/renders*/**/*.png
+data/open_assets/renders/**/*.png
+!data/open_assets/renders/**/manifest.csv
+!data/open_assets/renders/**/render_config.json
+
+# Open-asset payloads and experiment products. Keep the registries,
+# provenance, audit notes, decisions, manifests, and render configs outside
+# these patterns.
+data/open_assets/raw/**
+data/open_assets/derived/**/*.png
+data/open_assets/experiments/**/*.json
+data/open_assets/experiments/**/*.csv
+!data/open_assets/experiments/**/*manifest*.csv
+!data/open_assets/experiments/**/run.json
+!data/open_assets/experiments/**/*config*.json
+!data/open_assets/experiments/**/*rule*.json
+!data/open_assets/experiments/**/*ledger*.json
+!data/open_assets/experiments/**/*ledger*.csv
+data/open_assets/staging/**/*.png
+data/open_assets/staging/**/*.jpg
+data/open_assets/staging/**/*.jpeg
+data/open_assets/staging/**/*.mp4
+data/open_assets/staging/**/*.mov
+data/open_assets/staging/**/*.webm
+data/open_assets/staging/**/*.mat
+data/open_assets/staging/**/*.zip
+data/open_assets/staging/**/*.glb
+data/open_assets/staging/**/*.fbx
+data/open_assets/staging/**/*.obj
+data/open_assets/staging/**/*.stl
+data/open_assets/staging/**/*.xlsx
+data/open_assets/staging/**/run.json
+
+# Reproducible synthetic/demo products. Keep their generators and tests.
+assets/demo_scenes/
+
+# Harvested silhouettes/previews are bulk rebuild inputs. Keep source.json,
+# accept lists, source ledgers, and harvesting scripts reviewable.
+data/bank_sources/**/*.png
+data/bank_sources/**/*.jpg
+data/bank_sources/**/*.jpeg
+
+# Footage inputs and pixel-heavy run products stay local. Concise REPORT.md,
+# configs, manifests, rules, labels, and scripts remain eligible for explicit
+# review; generated run/replay payloads are excluded below.
+footage/**/*.mp4
+footage/**/*.mov
+footage/**/*.avi
+footage/**/*.mkv
+footage/**/frames/**
+footage/**/masks/**/*.png
+footage/**/masks/**/*.jpg
+footage/**/masks/**/*.jpeg
+footage/**/overlays/**
+footage/**/*overlay*/**
+footage/**/job*/**
+!footage/**/REPORT.md
+!footage/**/*manifest*.csv
+!footage/**/*config*.json
+!footage/**/*rule*.json
+!footage/**/*ledger*.json
+!footage/**/*ledger*.csv
+
+# Generated evaluation and replay payloads. Keep hand labels, freeze records,
+# policies, reports, and runners eligible for explicit review.
+footage/runs/**/run.json
+footage/runs/**/*_run.json
+footage/runs/**/*.run.json
+footage/runs/**/results.json
+footage/runs/full_ui_exports/*.json
+footage/eval_corpus/clips/*.json
+footage/eval_corpus/eval_*.json
+footage/eval_corpus/eval_*.queries.csv
+footage/evaluation_reports/**
+footage/eval_corpus_shahed136_*/selection_policy.json
+footage/eval_corpus_shahed136_*/sources.csv
+data/evaluation/*calibration_lock*.json
+data/evaluation/*heldout_replay*.json
+
+# Local runtime outputs and distributable archives
 .DS_Store
-*.mp4
 HDC_Det_runtime*.zip
+HDC_Det_runtime*.zip.sha256
 motion_track_*_out/
+track_video_out/
+track_video_out.json

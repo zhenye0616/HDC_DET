@@ -8,9 +8,9 @@ from hdc_det.make_demo_scenes import (sky_clear, sky_overcast, apply_fog,
                               load_manifest, composite_drone, draw_birds,
                               band, bbox_iou, write_scenes_json, SCENES)
 
-needs_renders = pytest.mark.skipif(
+needs_render_manifest = pytest.mark.skipif(
     not os.path.exists("data/renders/manifest.csv"),
-    reason="renders/ is gitignored and absent on this checkout")
+    reason="render manifest is absent on this checkout")
 
 
 def test_sky_clear_shape_dtype_deterministic():
@@ -38,18 +38,20 @@ def test_apply_fog_pulls_toward_gray():
     assert abs(float(full.mean()) - 207) < 6   # ~fog color
 
 
-@needs_renders
+@needs_render_manifest
 def test_load_manifest_keys_are_int_pose_tuples():
     m = load_manifest("data/renders")
     assert len(m) == 3744
     assert m[(0, -90, 0)] == "y000_p-090_r000.png"
 
 
-@needs_renders
 def test_composite_drone_pastes_at_requested_width():
     bg = Image.fromarray(sky_overcast(640, 360, np.random.default_rng(0)))
     before = np.asarray(bg).copy()
-    render = Image.open("data/renders/y000_p-090_r000.png")
+    rgba = np.zeros((20, 40, 4), dtype=np.uint8)
+    rgba[2:18, 3:37, :3] = (90, 100, 110)
+    rgba[2:18, 3:37, 3] = 255
+    render = Image.fromarray(rgba, "RGBA")
     bbox = composite_drone(bg, render, center=(320, 180), width_px=80)
     x, y, w, h = bbox
     assert abs(w - 80) <= 2
@@ -80,12 +82,30 @@ def test_build_scene_returns_three_tuple_birds_only():
     assert all(len(b) == 4 for b in bird_bboxes)
 
 
-@needs_renders
-def test_build_scene_returns_drone_and_bird_bboxes():
-    from hdc_det.make_demo_scenes import build_scene, load_manifest
-    spec = next(s for s in SCENES if s["name"] == "clear_birds")
+def test_build_scene_returns_drone_and_bird_bboxes(tmp_path):
+    from hdc_det.make_demo_scenes import build_scene
+    rgba = np.zeros((20, 40, 4), dtype=np.uint8)
+    rgba[2:18, 3:37, :3] = (90, 100, 110)
+    rgba[2:18, 3:37, 3] = 255
+    Image.fromarray(rgba, "RGBA").save(tmp_path / "fixture.png")
+    spec = {
+        "name": "fixture",
+        "sky": "clear",
+        "fog": 0.0,
+        "birds": 4,
+        "drones": [{
+            "pose": (0, 0, 0),
+            "width": 80,
+            "center": (950, 300),
+            "expect": "strict",
+        }],
+    }
     img, drone_bboxes, bird_bboxes = build_scene(
-        spec, load_manifest(), np.random.default_rng(11))
+        spec,
+        {(0, 0, 0): "fixture.png"},
+        np.random.default_rng(11),
+        renders_dir=str(tmp_path),
+    )
     assert len(drone_bboxes) == len(spec["drones"])
     assert len(bird_bboxes) == spec["birds"]
     assert all(len(b) == 4 for b in bird_bboxes)

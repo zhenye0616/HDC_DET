@@ -1,53 +1,46 @@
 import numpy as np
+from PIL import Image
 
-from annotate import COLORS, MOTION_COLOR, render_frame
-
-
-class ConfirmedTrack:
-    id = 3
-    state = "confirmed"
-    bbox = (12, 12, 10, 8)
-    verdict_best = "MATCH_STRICT"
+from hdc_det.annotate import COLORS, render_frame
 
 
-class TentativeTrack:
-    id = 4
-    state = "tentative"
-    bbox = (30, 20, 8, 6)
-    verdict_best = "MATCH_STRICT"
-
-
-class RejectedTrack:
-    id = 5
-    state = "confirmed"
-    bbox = (38, 28, 8, 6)
-    verdict_best = "REJECT"
-
-
-class StaleTrack:
-    id = 6
-    state = "confirmed"
-    bbox = (22, 30, 8, 6)
-    verdict_best = "MATCH_STRICT"
-    pos_fresh = False          # coasting without recent SAM support
-
-
-def test_render_frame_draws_only_signal():
-    # Operator view highlights HDC non-reject candidates. Motion boxes, SAM
-    # proposal boxes, and rejected tracks are suppressed.
+def test_render_frame_draws_matched_record():
     frame = np.zeros((40, 50, 3), dtype=np.uint8)
-    img = render_frame(
-        frame,
-        [(1, 2, 10, 8)],                                       # motion: suppressed
-        [{"bbox": [5, 6, 10, 8], "verdict": "MATCH_STRICT"}],  # proposal: suppressed
-        [ConfirmedTrack(), TentativeTrack(), RejectedTrack(), StaleTrack()],
-        {3: [[13, 13], [18, 15]]},
-    )
+    record = {
+        "index": 0,
+        "bbox": [12, 12, 10, 8],
+        "area": 80,
+        "score": 0.81,
+        "verdict": "MATCH_STRICT",
+        "pose": [0, -90, 30],
+        "polygon": [[12, 12], [22, 12], [22, 20], [12, 20]],
+    }
+    img = render_frame(frame, record)
+    assert isinstance(img, Image.Image)
     assert img.size == (50, 40)
     pix = img.load()
-    assert pix[12, 12] == COLORS["MATCH_STRICT"] # confirmed match drawn
-    assert pix[1, 2] != MOTION_COLOR             # motion box NOT drawn
-    assert pix[5, 6] == (0, 0, 0)                # proposal segment NOT drawn
-    assert pix[30, 20] == COLORS["MATCH_STRICT"] # tentative match drawn
-    assert pix[38, 28] == (0, 0, 0)              # rejected track NOT drawn
-    assert pix[22, 30] == (0, 0, 0)              # stale coasted box NOT drawn
+    assert pix[12, 12] == COLORS["MATCH_STRICT"]
+
+
+def test_render_frame_no_mask_record_returns_bare_frame():
+    frame = np.zeros((40, 50, 3), dtype=np.uint8)
+    img = render_frame(frame, {"index": 1, "bbox": None, "area": 0})
+    assert isinstance(img, Image.Image)
+    assert img.size == (50, 40)
+    pix = img.load()
+    # Nothing drawn: the frame is left untouched.
+    assert pix[12, 12] == (0, 0, 0)
+
+
+def test_render_frame_confirmed_track_stays_confirmed_on_low_recheck():
+    frame = np.zeros((40, 50, 3), dtype=np.uint8)
+    record = {
+        "index": 0,
+        "bbox": [12, 12, 10, 8],
+        "score": 0.41,
+        "verdict": "REJECT",
+        "polygon": [[12, 12], [22, 12], [22, 20], [12, 20]],
+        "track_confirmed": True,
+    }
+    img = render_frame(frame, record)
+    assert img.load()[12, 12] == COLORS["TRACK_CONFIRMED"]

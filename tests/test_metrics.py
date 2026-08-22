@@ -1,5 +1,5 @@
 import math
-from metrics import (roc_auc, recall_at, fpr_at, recommend_strict,
+from hdc_det.metrics import (roc_auc, recall_at, fpr_at, recommend_strict,
                      recommend_loose, youden_j)
 
 

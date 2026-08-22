@@ -1,258 +1,391 @@
-"""Shared temporal processing loop for CLI and server video jobs."""
-import inspect
+"""Detection pipeline: one SAM2 track followed by HDC identification.
 
-from evalcore import MIN_AREA, MAX_FRAC
-from motion import MotionProposer
-from point_match import (POINT_MATCH_ACCEPT_SCORE, POINT_MATCH_DEBUG_SCORE,
-                         POINT_MATCH_MIN_HDC, POINT_MATCH_TOPK)
-from temporal import TrackManager, TemporalDetection
-from trackio import _mask_polygon
+One seed box is placed on the target; the SAM2 video predictor propagates it
+through the clip on its own memory, and the HDC bank labels every propagated
+mask. Motion proposals may choose the seed upstream, but this stage owns no
+proposal search or multi-object tracker. The server and CLI pool its per-frame
+scores with the locked video rule. Point Match only visualizes the exact mask
+sent to HDC; it does not participate in the decision.
+This is scripts/vp_probe.py promoted into an importable, testable function.
 
+Per-frame record (the only shape the server/CLI serialize):
+    {index, track_id, track_alive, bbox|None, area, quality, score, verdict,
+     pose, memory_index?, polygon, match_polygon, match_source, part_points?}
+bbox and polygon are frame-space; score/verdict/pose and optional
+memory_index come from the bank query. ``part_points`` is additive,
+display-only explanation metadata and is never read back into a decision.
+"""
+import os
+import shutil
+import tempfile
 
-def _bbox_iou(a, b):
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    x0, y0 = max(ax, bx), max(ay, by)
-    x1, y1 = min(ax + aw, bx + bw), min(ay + ah, by + bh)
-    iw, ih = max(0, x1 - x0), max(0, y1 - y0)
-    inter = iw * ih
-    den = aw * ah + bw * bh - inter
-    return inter / den if den > 0 else 0.0
+import cv2
+import numpy as np
 
+from hdc_det.evalcore import MIN_AREA, MAX_FRAC
+from hdc_det.mask_geometry import mask_bbox, mask_polygon
+from hdc_det.mask_quality import analyze_mask
+from hdc_det.partpoints import (
+    place_explanation_safe,
+    select_display_pose,
+    withheld_explanation,
+)
+from hdc_det.refine import refine_silhouette, refined_verdict
 
-def _suppress_overlapping(records, iou_thresh=0.70):
-    kept = []
-    def rank(x):
-        score = x.get("score", x.get("point_score", x.get("hdc_score", 0.0)))
-        return -float(score), int(x.get("area", 0))
-
-    for r in sorted(records, key=rank):
-        if all(_bbox_iou(tuple(r["bbox"]), tuple(k["bbox"])) < iou_thresh
-               for k in kept):
-            kept.append(r)
-    return kept
-
-
-def _topk_candidates(bank, mask, k=POINT_MATCH_TOPK):
-    if hasattr(bank, "topk"):
-        return bank.topk(mask, k=k)
-    q = bank.query(mask)
-    if q is None:
-        return []
-    score, verdict, pose = q
-    return [{
-        "score": float(score),
-        "verdict": verdict,
-        "pose": tuple(pose),
-        "index": 0,
-    }]
+DEFAULT_HF_MODEL = os.environ.get("HDC_SAM2_HF_MODEL",
+                                  "facebook/sam2.1-hiera-tiny")
+DEFAULT_SAM2_IMAGE_SIZE = 1024
+DEFAULT_SAM2_MASK_MEMORY = 3
+SAM2_MEMORY_PE_POLICY = "tail"
+SAM2_MASK_MEMORY_ENV = "HDC_SAM2_MASK_MEMORY"
 
 
-def _rounded_pose(pose):
-    return [round(float(p), 1) for p in pose]
+def resolve_mask_memory(mask_memory=None):
+    """Resolve and validate the requested SAM2 rolling-memory depth.
+
+    ``None`` reads ``HDC_SAM2_MASK_MEMORY`` at call time, which keeps the
+    default visible to the server while still allowing an explicit rollback
+    to the checkpoint-native seven slots.  The checkpoint's upper bound is
+    validated after it is loaded by :func:`configure_video_predictor_memory`.
+    """
+    raw = (os.environ.get(SAM2_MASK_MEMORY_ENV,
+                          str(DEFAULT_SAM2_MASK_MEMORY))
+           if mask_memory is None else mask_memory)
+    if isinstance(raw, bool):
+        raise ValueError("SAM2 mask memory must be a positive integer")
+    if isinstance(raw, int):
+        count = raw
+    elif isinstance(raw, str):
+        try:
+            count = int(raw.strip())
+        except ValueError as exc:
+            raise ValueError(
+                f"{SAM2_MASK_MEMORY_ENV} must be a positive integer, got "
+                f"{raw!r}"
+            ) from exc
+    else:
+        raise ValueError("SAM2 mask memory must be a positive integer")
+    if count < 1:
+        raise ValueError("SAM2 mask memory must be at least 1")
+    return count
 
 
-def _callback_accepts_point_matches(on_frame):
+def video_predictor_config(mask_memory=None, hf_model=DEFAULT_HF_MODEL):
+    """Return the authoritative runtime SAM2 configuration for reporting."""
+    return {
+        "model": hf_model,
+        "image_size": DEFAULT_SAM2_IMAGE_SIZE,
+        "mask_memory": resolve_mask_memory(mask_memory),
+        "memory_pe_policy": SAM2_MEMORY_PE_POLICY,
+    }
+
+
+def configure_video_predictor_memory(predictor, mask_memory=None):
+    """Apply the validated tail positional-embedding memory policy.
+
+    SAM2.1 tiny is pretrained with seven temporal slots.  The controlled
+    cross-video benchmark selected the last three positional embeddings
+    (source indices ``[4, 5, 6]``) when running with three slots.  This helper
+    intentionally runs *after* ``from_pretrained`` so the selected values are
+    copied from the loaded checkpoint rather than initialized afresh.
+
+    Returns the checkpoint positional-embedding indices retained by the
+    configured predictor.
+    """
+    count = resolve_mask_memory(mask_memory)
     try:
-        params = inspect.signature(on_frame).parameters.values()
-    except (TypeError, ValueError):
-        return False
-    positional = 0
-    for p in params:
-        if p.kind == inspect.Parameter.VAR_POSITIONAL:
-            return True
-        if p.kind in (inspect.Parameter.POSITIONAL_ONLY,
-                      inspect.Parameter.POSITIONAL_OR_KEYWORD):
-            positional += 1
-    return positional >= 7
+        native_count = int(predictor.num_maskmem)
+        positional_embeddings = predictor.maskmem_tpos_enc
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError(
+            "SAM2 predictor does not expose a valid mask-memory layout"
+        ) from exc
+    if native_count < 1:
+        raise ValueError("SAM2 checkpoint has no mask-memory slots")
+    if count > native_count:
+        raise ValueError(
+            f"SAM2 mask memory {count} exceeds checkpoint capacity "
+            f"{native_count}"
+        )
+    if len(positional_embeddings) != native_count:
+        raise ValueError(
+            "SAM2 checkpoint mask-memory count does not match its temporal "
+            "positional embeddings"
+        )
+
+    source_indices = list(range(native_count - count, native_count))
+    if count == native_count:
+        return source_indices
+
+    # Import lazily so the dependency-free pipeline control-flow tests can
+    # continue to use a fake predictor without importing the model runtime.
+    import torch
+
+    index = torch.as_tensor(source_indices,
+                            device=positional_embeddings.device)
+    selected = torch.index_select(positional_embeddings, 0, index)
+    predictor.maskmem_tpos_enc = torch.nn.Parameter(
+        selected.detach().clone(),
+        requires_grad=bool(positional_embeddings.requires_grad),
+    )
+    predictor.num_maskmem = count
+    return source_indices
 
 
-def _generate(gen, frame, generate_lock=None, rois=None):
-    def call():
-        if not rois:
-            return []
-        if not hasattr(gen, "generate_from_rois"):
-            raise TypeError("motion-guided SAM2 segmenter must implement generate_from_rois")
-        return gen.generate_from_rois(frame, rois)
+def build_video_predictor(device, hf_model=DEFAULT_HF_MODEL, *,
+                          mask_memory=None):
+    """Load and configure the SAM2 video predictor on ``device``."""
+    from sam2.sam2_video_predictor import SAM2VideoPredictor
+    predictor = SAM2VideoPredictor.from_pretrained(hf_model, device=device)
+    configure_video_predictor_memory(predictor, mask_memory)
+    return predictor
+
+
+def _logits_to_mask(logits):
+    """First-object logits -> boolean HxW mask (torch tensor or ndarray)."""
+    obj = logits[0]
+    arr = obj.cpu().numpy() if hasattr(obj, "cpu") else np.asarray(obj)
+    return np.squeeze(arr) > 0
+
+
+def _stage_frames(frames):
+    """Write RGB frames as JPEGs for SAM2VideoPredictor.init_state; return dir."""
+    d = tempfile.mkdtemp(prefix="hdc_vp_")
+    for row, (_, rgb) in enumerate(frames):
+        cv2.imwrite(os.path.join(d, f"{row:05d}.jpg"),
+                    cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR),
+                    [cv2.IMWRITE_JPEG_QUALITY, 95])
+    return d
+
+
+def segment_and_match(frames, seed_box, bank, predictor, *, seed_frame=0,
+                      on_frame=None, generate_lock=None, part_annotation=None):
+    """Seed the predictor once, propagate both ways, query the bank per frame.
+
+    frames: list of (source_index, rgb_uint8_HxWx3).
+    seed_box: [x1, y1, x2, y2] on the sampled frame at row `seed_frame`.
+    bank: HDC Bank exposing query(mask) -> (score, verdict, pose), optionally
+        query_with_index(mask) -> (score, verdict, pose, memory_index).
+    predictor: object with init_state / add_new_points_or_box /
+        propagate_in_video (a SAM2VideoPredictor, or a fake in tests).
+    on_frame(record, rgb): optional callback per propagated frame.
+    part_annotation: optional baked part-point sidecar (hdc_det.partpoints).
+        Purely an explainer: it is read only AFTER the verdict is final, adds
+        the `part_points` field, and can never change score, verdict or pose.
+
+    A nonzero seed first propagates in reverse through row zero, then forward
+    through the end of the clip.  Records and callbacks are emitted exactly
+    once in chronological sampled-row order.  A frame with no mask (or a blown
+    mask over the MAX_FRAC ceiling) yields a record with bbox=None and no
+    verdict fields, so "no detection" frames are still represented.
+    """
+    if not frames:
+        raise ValueError("no frames to process")
+    if isinstance(seed_frame, bool):
+        raise ValueError("seed_frame must be a sampled-frame row")
+    try:
+        seed_frame = int(seed_frame)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("seed_frame must be a sampled-frame row") from exc
+    if not 0 <= seed_frame < len(frames):
+        raise ValueError(
+            f"seed_frame {seed_frame} is outside 0..{len(frames) - 1}"
+        )
+    h, w = frames[0][1].shape[:2]
+    frame_area = float(h * w)
+    ceiling = MAX_FRAC * frame_area
+
+    indexed_query = getattr(bank, "query_with_index", None)
+
+    def query_bank(mask):
+        if callable(indexed_query):
+            result = indexed_query(mask)
+            if result is None:
+                return None
+            score, verdict, pose, memory_index = result
+            return score, verdict, pose, int(memory_index)
+        result = bank.query(mask)
+        if result is None:
+            return None
+        score, verdict, pose = result
+        return score, verdict, pose, None
+
+    def record_from_output(fidx, obj_ids, logits):
+        if not 0 <= int(fidx) < len(frames):
+            raise RuntimeError(
+                f"SAM emitted out-of-range sampled row {fidx}"
+            )
+        fidx = int(fidx)
+        mask = _logits_to_mask(logits)
+        area = int(mask.sum())
+        try:
+            raw_track_id = obj_ids[0]
+            if hasattr(raw_track_id, "item"):
+                raw_track_id = raw_track_id.item()
+            track_id = int(raw_track_id)
+        except (IndexError, TypeError, ValueError):
+            track_id = 1
+        rec = {
+            "index": int(frames[fidx][0]),
+            "track_id": track_id,
+            "track_alive": False,
+            "bbox": None,
+            "area": area,
+        }
+        if MIN_AREA <= area <= ceiling:
+            rec["quality"] = analyze_mask(mask)
+            rec["bbox"] = mask_bbox(mask)
+            rec["polygon"] = mask_polygon(mask)
+            rec["track_alive"] = rec["bbox"] is not None
+            # Tiny-target silhouette conditioning: below the size gate the
+            # bank scores an intensity-refined outline instead of SAM's blob.
+            # bbox/polygon stay SAM-owned either way.
+            bank_mask, refined, _ = refine_silhouette(frames[fidx][1], mask)
+            match_mask = bank_mask
+            q = query_bank(bank_mask)
+            if q is None and refined:
+                q = query_bank(mask)
+                refined = False
+                match_mask = mask
+            if q is not None:
+                score, verdict, pose, memory_index = q
+                if refined:
+                    verdict = refined_verdict(score, verdict)
+                    rec["refined"] = True
+                rec["score"] = round(float(score), 4)
+                rec["verdict"] = verdict
+                rec["pose"] = [round(float(p), 1) for p in pose]
+                if memory_index is not None:
+                    rec["memory_index"] = memory_index
+                # Point Match explains the exact silhouette scored by HDC. It
+                # stays separate from the SAM-owned tracking/display polygon.
+                rec["match_polygon"] = mask_polygon(match_mask)
+                rec["match_source"] = (
+                    "otsu_refined" if refined else "sam_mask"
+                )
+                # Display-only explainer, computed only after every identity
+                # field above is fixed. A refined mask lives in upscaled crop
+                # coordinates, so it must never place a frame-space point.
+                if part_annotation is not None:
+                    if refined:
+                        explanation = withheld_explanation(
+                            "refined_coordinates_unsupported", rec["pose"]
+                        )
+                    else:
+                        try:
+                            selection = select_display_pose(
+                                bank,
+                                match_mask,
+                                pose,
+                                memory_index,
+                                part_annotation,
+                                identity_score=float(score),
+                            )
+                            explanation = place_explanation_safe(
+                                match_mask,
+                                selection,
+                                part_annotation,
+                            )
+                            explanation["identity_pose"] = list(rec["pose"])
+                        except Exception:                 # pragma: no cover
+                            # Annotation code is diagnostic only. Even a
+                            # malformed bank/sidecar cannot break a frame.
+                            explanation = withheld_explanation(
+                                "internal_error", rec["pose"]
+                            )
+
+                    # REJECT still describes what the low-scoring comparison
+                    # aligned, but it must not serialize an affirmative target
+                    # feature claim. Temporal identity, if latched, is separate.
+                    if verdict == "REJECT" and explanation.get("points"):
+                        explanation["evidence"] = "low"
+                        for point in explanation.get("points", []):
+                            # A REJECT aligns a shape, not an identified tank
+                            # component, so its one demo marker is explicitly
+                            # non-affirmative.
+                            point["name"] = "barrel_like_tip"
+                            point["part"] = "SHAPE"
+                            point["identified"] = False
+                            point["label"] = "BARREL-LIKE TIP"
+                    rec["part_points"] = explanation
+        return rec
+
+    def run():
+        jpeg_dir = _stage_frames(frames)
+        records = []
+        emitted_rows = set()
+        state = None
+
+        def emit(fidx, record):
+            if fidx in emitted_rows:
+                return
+            emitted_rows.add(fidx)
+            records.append(record)
+            if on_frame is not None:
+                on_frame(record, frames[fidx][1])
+
+        try:
+            state = predictor.init_state(video_path=jpeg_dir,
+                                         offload_video_to_cpu=True)
+            predictor.add_new_points_or_box(
+                state, frame_idx=seed_frame, obj_id=1,
+                box=np.asarray(seed_box, dtype=np.float32))
+
+            # SAM2's forward iterator starts at the conditioning frame. For a
+            # later seed, run the short reverse side first, buffer it, and emit
+            # rows 0..seed chronologically. The subsequent forward iterator is
+            # already chronological; its duplicate seed row is ignored.
+            if seed_frame > 0:
+                reverse_records = {}
+                for fidx, obj_ids, logits in predictor.propagate_in_video(
+                    state, start_frame_idx=seed_frame, reverse=True
+                ):
+                    fidx = int(fidx)
+                    if fidx > seed_frame:
+                        raise RuntimeError(
+                            f"reverse SAM pass emitted future row {fidx}"
+                        )
+                    if fidx not in reverse_records:
+                        reverse_records[fidx] = record_from_output(
+                            fidx, obj_ids, logits
+                        )
+                expected_reverse = set(range(seed_frame + 1))
+                if set(reverse_records) != expected_reverse:
+                    missing = sorted(expected_reverse - set(reverse_records))
+                    raise RuntimeError(
+                        f"reverse SAM pass omitted sampled rows {missing}"
+                    )
+                for fidx in range(seed_frame + 1):
+                    emit(fidx, reverse_records[fidx])
+
+            forward_kwargs = (
+                {"start_frame_idx": seed_frame} if seed_frame > 0 else {}
+            )
+            next_forward_row = seed_frame + 1 if seed_frame > 0 else 0
+            for fidx, obj_ids, logits in predictor.propagate_in_video(
+                state, **forward_kwargs
+            ):
+                fidx = int(fidx)
+                if fidx in emitted_rows:
+                    continue
+                if fidx != next_forward_row:
+                    raise RuntimeError(
+                        "forward SAM pass emitted sampled rows out of order: "
+                        f"expected {next_forward_row}, got {fidx}"
+                    )
+                emit(fidx, record_from_output(fidx, obj_ids, logits))
+                next_forward_row += 1
+
+            if len(emitted_rows) != len(frames):
+                missing = sorted(set(range(len(frames))) - emitted_rows)
+                raise RuntimeError(f"SAM propagation omitted sampled rows {missing}")
+        finally:
+            if state is not None and hasattr(predictor, "reset_state"):
+                predictor.reset_state(state)
+            shutil.rmtree(jpeg_dir, ignore_errors=True)
+        return records
 
     if generate_lock is None:
-        return call()
+        return run()
     with generate_lock:
-        return call()
-
-
-def sam_segments(gen, bank, frame, generate_lock=None, rois=None,
-                 point_matcher=None, return_debug=False):
-    """Run motion-prompted SAM2 and query the bank with localized silhouettes."""
-    masks = _generate(gen, frame, generate_lock=generate_lock, rois=rois)
-    fa = frame.shape[0] * frame.shape[1]
-    kept = [m for m in masks
-            if MIN_AREA <= int(m["area"]) <= MAX_FRAC * fa]
-    # Shape matching prefers the super-resolved crop-space silhouette when the
-    # zoom path provides one; all spatial fields stay frame-space.
-    silhouettes = [m.get("segmentation_hires", m["segmentation"])
-                   for m in kept]
-    if hasattr(bank, "topk_batch"):
-        tops = bank.topk_batch(silhouettes, k=POINT_MATCH_TOPK)
-    else:
-        tops = [_topk_candidates(bank, s, k=POINT_MATCH_TOPK)
-                for s in silhouettes]
-    records = []
-    point_records = []
-    for m, top in zip(kept, tops):
-        area = int(m["area"])
-        if not top:
-            continue
-        best = top[0]
-        score = float(best["score"])
-        verdict = best["verdict"]
-        pose = tuple(best["pose"])
-        point = None
-        if point_matcher is not None and score >= POINT_MATCH_MIN_HDC:
-            point = point_matcher.match(
-                m.get("segmentation_hires", m["segmentation"]), top)
-
-        point_rescue = (
-            verdict == "REJECT" and
-            point is not None and
-            point["point_score"] >= POINT_MATCH_ACCEPT_SCORE
-        )
-        if point is not None and point["point_score"] >= POINT_MATCH_DEBUG_SCORE:
-            point_records.append({
-                "bbox": [int(v) for v in m["bbox"]],
-                "area": area,
-                "_mask": m["segmentation"],
-                "hdc_score": round(float(score), 4),
-                "hdc_verdict": verdict,
-                "point_score": point["point_score"],
-                "point_distance": point["point_distance"],
-                "pose": point["pose"],
-                "bank_index": point["bank_index"],
-                "accepted": verdict != "REJECT" or point_rescue,
-                "rescued": point_rescue,
-            })
-        if verdict == "REJECT" and not point_rescue:
-            continue
-        if point_rescue:
-            verdict = "MATCH_POINT"
-            pose = tuple(point["pose"])
-        x, y, w, h = [int(v) for v in m["bbox"]]
-        match_source = "hdc" if best["verdict"] != "REJECT" else "point_match"
-        records.append({
-            "bbox": [x, y, w, h],
-            "area": area,
-            "score": round(float(score), 4),
-            "verdict": verdict,
-            "hdc_verdict": best["verdict"],
-            "pose": _rounded_pose(pose),
-            "_mask": m["segmentation"],
-            "backend": "sam2",
-            "match_source": match_source,
-            "point_score": None if point is None else point["point_score"],
-            "point_distance": None if point is None else point["point_distance"],
-        })
-    records = _suppress_overlapping(records)
-    records.sort(key=lambda r: -r["score"])
-    point_records = _suppress_overlapping(point_records)
-    point_records = sorted(
-        point_records,
-        key=lambda r: (r.get("rescued", False), r.get("accepted", False),
-                       r.get("point_score", 0.0), r.get("hdc_score", 0.0)),
-        reverse=True,
-    )[:24]
-    # Boundary polygons are only needed for records that survive suppression,
-    # so extract contours after filtering instead of per candidate.
-    for r in records:
-        r["polygon"] = _mask_polygon(r.pop("_mask"))
-    for r in point_records:
-        r["polygon"] = _mask_polygon(r.pop("_mask"))
-    return (records, point_records) if return_debug else records
-
-
-def detections_from_segments(seg_records):
-    return [
-        TemporalDetection(tuple(r["bbox"]), r["area"], "sam",
-                          score=r["score"], verdict=r["verdict"],
-                          pose=tuple(r["pose"]),
-                          bank_score=r["score"],
-                          bank_verdict=r.get("hdc_verdict", r["verdict"]))
-        for r in seg_records
-    ]
-
-
-def _indexed(frames):
-    for i, item in enumerate(frames):
-        if isinstance(item, tuple) and len(item) == 2:
-            yield item
-        else:
-            yield i, item
-
-
-def _update_history(history, tracks):
-    for t in tracks:
-        history.setdefault(t.id, []).append([int(t.center[0]), int(t.center[1])])
-        history[t.id] = history[t.id][-30:]
-
-
-def process_sequence(frames, gen, bank, on_frame=None, generate_lock=None,
-                     sam_every=1, motion=None, point_matcher=None):
-    # Discovery beats: segmentation runs only every `sam_every` frames; cheap
-    # motion runs every frame and the tracker coasts between beats. Motion boxes
-    # are the only prompts SAM2 receives; the segmenter never scans full frames.
-    iterator = iter(_indexed(frames))
-    try:
-        first_index, first_frame = next(iterator)
-    except StopIteration:
-        raise ValueError("no frames to process")
-
-    h, w = first_frame.shape[:2]
-    sam_every = max(1, int(sam_every or 1))
-    motion = motion or MotionProposer()
-    tm_kwargs = {} if sam_every <= 1 else {
-        "max_misses": max(5, 2 * sam_every),
-        "display_max_sam_age": max(2, sam_every),
-    }
-    tracker = TrackManager(w, h, **tm_kwargs)
-    history = {}
-    pass_point_matches = (
-        on_frame is not None and _callback_accepts_point_matches(on_frame)
-    )
-
-    def process_one(index, frame, tracker_index):
-        motion_boxes = motion.update(frame)
-        tracks = tracker.update(
-            [TemporalDetection(tuple(b), int(b[2] * b[3]), "motion")
-             for b in motion_boxes],
-            tracker_index,
-        )
-        if tracker_index % sam_every == 0:               # beat frame
-            sam_result = sam_segments(
-                gen, bank, frame,
-                generate_lock=generate_lock,
-                rois=motion_boxes,
-                point_matcher=point_matcher,
-                return_debug=True,
-            )
-            if isinstance(sam_result, tuple) and len(sam_result) == 2:
-                seg_records, point_matches = sam_result
-            else:
-                seg_records, point_matches = sam_result, []
-            tracks = tracker.update(detections_from_segments(seg_records),
-                                    tracker_index)
-        else:                                            # coast on motion only
-            seg_records = []
-            point_matches = []
-        _update_history(history, tracks)
-        if on_frame is not None:
-            if pass_point_matches:
-                on_frame(int(index), frame, motion_boxes, seg_records, tracks,
-                         history, point_matches)
-            else:
-                on_frame(int(index), frame, motion_boxes, seg_records, tracks,
-                         history)
-        return tracks
-
-    final_tracks = process_one(first_index, first_frame, 0)
-    for tracker_index, (index, frame) in enumerate(iterator, start=1):
-        final_tracks = process_one(index, frame, tracker_index)
-    return final_tracks
+        return run()

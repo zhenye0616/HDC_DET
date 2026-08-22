@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "kind": "shahed_family_video_runtime_rule",
+  "goal_id": "shahed_family_video_demo_v1",
+  "candidate_id": "live",
+  "bank_sha256": "9784ec355ba3da7f9ecb7ef8714236b19cb283cefd12516804568d0cfcbf8f9f",
+  "rule": {
+    "threshold": 0.58,
+    "window_observations": 7,
+    "min_hits": 4
+  },
+  "min_video_observations": 5,
+  "quality": {
+    "min_bbox_longest_side": 16,
+    "min_largest_component_fraction": 0.9
+  },
+  "sampling_fps": 6.0,
+  "promotion": {
+    "action": "retain_live_bank",
+    "generated_at": "2026-07-17T22:24:55Z",
+    "policy": {
+      "path": "data/evaluation/shahed_family_video_demo_v1.policy.json",
+      "sha256": "1a77d7097e7a4389afdc393a9f6b3919b6587004b7b2be52db5a687e3ccb0be7"
+    },
+    "calibration_lock": {
+      "path": "data/evaluation/shahed_family_video_demo_v1.calibration_lock.json",
+      "sha256": "f00540374106f640ff61ca03555b2eb51c6c7d7f6f15ee270c9d4cbd1a12aaec"
+    },
+    "heldout_replay": {
+      "path": "data/evaluation/shahed_family_video_demo_v1.heldout_replay.json",
+      "sha256": "7d0c76e05814a4aa244ff89321a4933aba570c63e6dadaaff80da0e21669e693"
+    }
+  }
+}

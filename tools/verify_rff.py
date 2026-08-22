@@ -10,11 +10,15 @@ Checks, at D = 10,240 and gamma = 2:
 Run:  uv run python verify_rff.py
 """
 
+import os
+
 import numpy as np
 
-from hdc import RFFEncoder, GAMMA, DIM
+from hdc_det.hdc import RFFEncoder, GAMMA, DIM
 
-z = np.load("calibration/features.npz", allow_pickle=True)
+from hdc_det import paths
+z = np.load(os.path.join(paths.CALIBRATION_DIR, "features.npz"),
+            allow_pickle=True)
 X, X_deg, X_dis = z["X"], z["X_deg"], z["X_dis"]
 n = len(X)
 rng = np.random.default_rng(1)

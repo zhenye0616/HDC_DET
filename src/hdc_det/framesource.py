@@ -108,12 +108,18 @@ def uniform_size_frames(indexed_frames, max_long_side=1024, warn=None):
         yield index, frame
 
 
-def frames_from_dir(path, max_long_side=1024):
+def frames_from_dir(path, max_long_side=1024, indices=None):
     if not os.path.isdir(path):
         raise ValueError(f"frames_dir does not exist or is not a directory: {path}")
 
+    selected = None if indices is None else {int(index) for index in indices}
+
     def read_images():
         for i, p in enumerate(sorted_image_paths(path)):
+            # Apply sampling before Image.open so a bounded frames_dir job
+            # does not decode every file only to discard most of them.
+            if selected is not None and i not in selected:
+                continue
             try:
                 img = Image.open(p).convert("RGB")
             except (OSError, UnidentifiedImageError) as e:
@@ -135,9 +141,16 @@ def video_info(path):
     try:
         fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
     finally:
         cap.release()
-    return {"fps": fps if fps > 0 else None, "frame_count": total}
+    return {
+        "fps": fps if fps > 0 else None,
+        "frame_count": total,
+        "width": width if width > 0 else None,
+        "height": height if height > 0 else None,
+    }
 
 
 def frames_from_video(path, fps=None, start=None, end=None, max_frames=None,

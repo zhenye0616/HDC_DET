@@ -51,7 +51,7 @@ def parse_labels(entries, default_sam):
 def synthetic_frames(seed=11):
     """Build each SCENES entry into a LabeledFrame (targets + bird distractors).
     Requires renders/ (manifest + view PNGs)."""
-    from make_demo_scenes import SCENES, load_manifest, build_scene
+    from hdc_det.make_demo_scenes import SCENES, load_manifest, build_scene
 
     manifest = load_manifest()
     frames = []

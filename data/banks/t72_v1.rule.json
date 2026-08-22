@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "shahed_family_video_runtime_rule",
+  "goal_id": "t72_pier_video_v1",
+  "candidate_id": "t72_v1",
+  "bank_sha256": "e01f55f285b1fc1a90011307c7e0e074ed90ee4a5d8bbea736312948b2f3f285",
+  "rule": {
+    "threshold": 0.68,
+    "window_observations": 7,
+    "min_hits": 4
+  },
+  "min_video_observations": 5,
+  "quality": {
+    "min_bbox_longest_side": 16,
+    "min_largest_component_fraction": 0.9
+  },
+  "sampling_fps": 6.0,
+  "calibration": {
+    "generated_at": "2026-08-02T22:30:00Z",
+    "method": "threshold sweep 0.56-0.70 of 4-of-7 sustained confirmation over real held-out clips and real confuser sequences (footage/runs/tank_real_pier/REPORT_enrichment.md)",
+    "confirms": {
+      "t72_pier_drive20s (real T-72, steep aspect)": "CONFIRMED, margin holds to 0.70",
+      "t72_pier_close20s (real T-72, low aspect)": "CONFIRMED, fails at 0.69 (+0.01 margin)"
+    },
+    "rejects": {
+      "van_hut / van_hiviz (civilian vans)": "last confirm at 0.65 / 0.66 (-0.02 margin)",
+      "truck_lowloader": "last confirm at 0.58",
+      "jltv (wheeled armor)": "last confirm at 0.59"
+    },
+    "known_limits": {
+      "scope": "armor-family confirmation on the operator-seeded track; NOT type-exclusive",
+      "abrams_bradley": "real MBT/IFV sequences also sustain 4-of-7 at 0.68 - a seeded foreign tank would confirm; T-72-vs-other-armor discrimination is beyond per-frame max-cosine (see REPORT_enrichment.md)",
+      "nondeterminism": "SAM2 on MPS drifts a few thousandths run-to-run; margins above are thin (0.01-0.02)"
+    }
+  }
+}

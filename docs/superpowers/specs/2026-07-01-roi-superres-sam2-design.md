@@ -1,5 +1,9 @@
 # ROI Super-Resolution SAM2 Pipeline — Design
 
+> **Historical / superseded.** The ROI crop-super-resolution path described
+> here was removed in the 2026-07-11 lean-down. It must not be treated as the
+> current runtime; see `AGENTS.md`.
+
 **Date:** 2026-07-01
 **Status:** Approved (quality-first mandate)
 

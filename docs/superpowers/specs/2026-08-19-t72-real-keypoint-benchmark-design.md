@@ -1,5 +1,10 @@
 # Real-footage barrel-point benchmark and render-restricted display pose
 
+> **Historical design record.** It identified the real-footage evidence gap
+> but did not qualify the projected annotation. The current barrel-tip overlay
+> is demo-only and display-only; it is not automatic pixel point matching.
+> See `docs/NEXT_SPRINT_POINT_LOCK.md` for the successor direction.
+
 Date: 2026-08-19
 Scope: T-72 only. Display/explainer path only — the detection verdict is untouched.
 

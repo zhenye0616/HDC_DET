@@ -1,0 +1,3 @@
+# Render manifests are checksum-pinned provenance artifacts. Preserve their
+# exact bytes across platforms instead of normalizing CSV line endings.
+data/renders*/manifest.csv -text -diff

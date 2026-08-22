@@ -1,10 +1,10 @@
-"""Build demo scenes for the browser console gallery.
+"""Build deterministic, offline synthetic fixtures on demand.
 
 Composites rendered drone views (renders/ + manifest.csv) onto procedural
-sky backgrounds, adds procedural bird distractors, and writes
-demo_scenes/<name>.png + demo_scenes/scenes.json.
+sky backgrounds and adds procedural bird distractors. Generated pixels and
+manifests are intentionally gitignored; tests exercise the generator directly.
 
-Run:  uv run python make_demo_scenes.py [--out demo_scenes] [--only NAME]
+Run:  uv run python -m hdc_det.make_demo_scenes [--out DIR] [--only NAME]
           [--backgrounds DIR]
 """
 
@@ -19,7 +19,7 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from evalcore import bbox_iou
+from hdc_det.evalcore import bbox_iou
 
 W, H = 1280, 720
 FOG_COLOR = np.float32([205, 206, 210])
@@ -65,7 +65,10 @@ def apply_fog(arr, strength, blur=4):
     return np.asarray(img.filter(ImageFilter.GaussianBlur(blur)))
 
 
-def load_manifest(renders_dir="renders"):
+def load_manifest(renders_dir=None):
+    if renders_dir is None:
+        from hdc_det import paths
+        renders_dir = paths.RENDERS_DIR
     """manifest.csv -> {(yaw, pitch, roll) int tuple: filename}."""
     table = {}
     with open(os.path.join(renders_dir, "manifest.csv")) as f:
@@ -210,9 +213,12 @@ def pick_background(spec, rng, backgrounds_dir=None):
                         blur=spec.get("sky_blur", 9))
 
 
-def build_scene(spec, manifest, rng, renders_dir="renders",
+def build_scene(spec, manifest, rng, renders_dir=None,
                 backgrounds_dir=None):
     """Build one scene. Returns (PIL image, drone bboxes, bird bboxes)."""
+    if renders_dir is None:
+        from hdc_det import paths
+        renders_dir = paths.RENDERS_DIR
     arr = pick_background(spec, rng, backgrounds_dir)
     if spec["fog"] > 0:
         arr = apply_fog(arr, spec["fog"], blur=spec.get("fog_blur", 4))
@@ -264,7 +270,8 @@ def write_scenes_json(out_dir, records, only=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="demo_scenes")
+    from hdc_det import paths
+    ap.add_argument("--out", default=paths.DEMO_SCENES_DIR)
     ap.add_argument("--only", default=None, help="build/verify one scene")
     ap.add_argument("--backgrounds", default=None,
                     help="optional dir of real background photos")

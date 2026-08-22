@@ -1,1011 +1,1367 @@
-# T-72 Real-Footage Barrel-Point Benchmark Implementation Plan
+# T-72 Runtime Interpretability Qualification and Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Status (2026-08-22): Historical execution record.** The display-only demo
+> lane was implemented, audited, and then leaned back to one explicitly
+> unqualified projected `barrel_tip`. The all-point runtime mode and legacy
+> pose fallback described later in this document have been retired. Tasks 0-4
+> were never executed, so this plan does not establish real-footage keypoint
+> accuracy. Do not execute it as current instructions; see
+> `docs/NEXT_SPRINT_POINT_LOCK.md` for the successor automatic, no-training
+> point-acquisition sprint.
+>
+> **Execution contract:** This plan is self-contained. The previously named
+> `superpowers:subagent-driven-development` and
+> `superpowers:executing-plans` skills are not installed here and are not
+> prerequisites. Execute one task at a time in the isolated worktree created
+> by Task 0. Stop at every decision gate.
 
-**Goal:** Produce the project's first real-footage barrel-point placement benchmark from a new, independent-site T-72 clip, then fix the pose-provenance defect it is expected to expose.
+## Product outcome
 
-**Architecture:** Reuse `tools/build_eval_corpus.py` to freeze SAM2 masks once per clip window, so every measurement reads the same bytes. A new bank-independent extractor derives barrel-tip ground truth from mask geometry alone. A new evaluator scores the existing annotation-driven placement against that ground truth, split by the winning memory's `pose_confidence`. Only if that split confirms the diagnosis does Task 6 add a render-restricted display-pose query.
+Give the operator useful T-72 interpretability during runtime: when the HDC
+bank matches a tracked silhouette, draw a defensible barrel-tip overlay and
+explain which pose provenance produced it. The overlay is an
+explainer only. It must never create, strengthen, weaken, or revoke identity,
+the per-frame verdict, temporal confirmation, or SAM tracking.
 
-**Tech Stack:** Python 3.12, numpy, scipy.ndimage, Pillow, pytest, uv. Existing modules: `hdc_det.partpoints`, `hdc_det.hdc.Bank`, `hdc_det.pipeline`, `tools/build_eval_corpus.py`.
+The benchmark is a release gate, not the product. It tests one fixed candidate:
 
-## Global Constraints
+1. Keep the unrestricted full-bank top-1 row as the identity result.
+2. If that row satisfies the locked first-hand T-72 provenance predicate,
+   reuse its pose for display.
+3. Otherwise, independently choose the highest-scoring row satisfying that
+   predicate for display only.
+4. Place the annotated barrel points for that display pose on the exact
+   silhouette HDC scored.
+5. Abstain honestly when the silhouette, pose, or coordinate space cannot
+   support a point.
 
-- Scope is **T-72 only**. Do not touch the Shahed or BMP-1 paths.
-- Part points **must not** enter the detection verdict. `tests/test_partpoints_isolation.py` must pass **unchanged** — do not edit that file.
-- All measurement reads **frozen masks** from `footage/eval_corpus`. Never re-propagate SAM2 per evaluation: SAM2 on MPS drifts a few thousandths run-to-run and the numbers stop being comparable.
-- Join frames on the **native frame index** (`manifest.csv` column `frame`, `run.json` field `rec["index"]`), never on list position. `frames_from_video` yields native indices `0, 5, 10 …`; pairing record *n* with native frame *n* produced a completely false conclusion on 2026-08-19.
-- Ground-truth extraction must not read the bank, the pose, or the annotation sidecar. If it does, the benchmark grades the overlay against itself.
-- Bank encoder constants in `hdc_det/hdc.py` stay untouched (no rebuild of `bank.npz`).
-- New offline code lives in `tools/`, not `src/hdc_det/`, so it stays out of the runtime import graph that `scripts/pack_runtime.py` walks.
-- Run `uv run python -m pytest` green before claiming any task complete.
+Only preregistered paired real-footage evidence may authorize a production
+promotion or accuracy claim. The requested local demo may wire the fixed
+candidate first, provided isolation, status, and smoke-test checks below pass
+and the output is labeled unqualified demo behavior.
+
+## Active demo execution lane
+
+This lane deliberately omits corpus immutability machinery, statistical
+bootstrap gates, new-site annotation, packaging, merging, and production docs.
+It keeps the correctness properties that matter in a demo: identity/display
+separation, first-hand pose provenance, explicit abstention, frame-coordinate
+safety, and tests proving the overlay cannot affect detection.
+
+### D0 — Preserve the dirty workspace
+
+- Record the pre-edit status/diff for the exact target files.
+- Edit only `src/hdc_det/partpoints.py`, `src/hdc_det/pipeline.py`, the console,
+  runtime packer's T-72 static-artifact list if needed, and new/focused tests.
+  Preserve all unrelated existing changes.
+- Do not stash, reset, clean, stage, or commit.
+
+### D1 — Implement display selection and explanation status
+
+- Add the Task 5 APIs using the pinned T-72 predicate and supplied annotation.
+- Qualify only `barrel_tip`.
+- Preserve permissive fallback for metadata-free legacy fixtures; a valid
+  mixed T-72 bank always prefers the best first-hand row.
+- Return explicit status records instead of collapsing every failure to
+  `None`.
+
+### D2 — Wire the runtime explainer
+
+- Fix identity fields first, then run display selection.
+- `REJECT` may retain a point as `LOW-EVIDENCE SHAPE EXPLANATION`; it never
+  changes or newly asserts identity. Its serialized point must also be
+  downgraded to `identified: false`, name `barrel_like_tip`, part `SHAPE`, and
+  label `BARREL-LIKE TIP`, so non-UI consumers cannot mistake the annotation
+  for an affirmative T-72 feature claim.
+  Temporal confirmation remains separate.
+- A refined crop mask draws nothing and reports
+  `refined_coordinates_unsupported`.
+- Serialize display pose/provenance only inside `part_points`; never overwrite
+  segment identity `pose`.
+- Show a compact console provenance/withheld label if the existing UI can be
+  changed without disturbing unrelated work.
+- Include the pinned T-72 annotation sidecar in `pack_runtime.py`; a packaged
+  demo must not silently lose the explainer while retaining the bank.
+
+### D3 — Verify behavior
+
+Run the new selector/placement/pipeline tests, the existing part-point tests,
+the unchanged isolation test, relevant serializer/server/console tests, then
+the full suite. The mixed-bank fixture must prove an estimated identity winner
+and a different first-hand display winner coexist while all identity fields
+remain identical.
+
+### D4 — Produce one runnable demo
+
+Run `t72_pier_close20s.mp4` with bank `t72_v1`, sampled-row 0, processed seed
+box `501 421 704 512`, 6 FPS, and long side 1024. Write to
+`footage/runs/t72_runtime_interpretability_demo/`. Set
+`HDC_PART_POINTS=1` and `HDC_PART_STRICT_POSE=1` for the run so no legacy
+metadata-free fallback can appear in this first-hand T-72 demonstration.
+Verify from the run JSON:
+
+- at least one placed `barrel_tip` exists;
+- every placed point has finite in-frame coordinates and display provenance;
+- no refined-crop row draws a point, and any `REJECT` point is visibly labeled
+  low-evidence rather than identified in both JSON and the console;
+- identity `pose` remains separate from `part_points.display_pose`;
+- withheld statuses are present when applicable.
+
+This completes the requested demo. Tasks 0-4 below are retained as a future
+qualification protocol, not as blockers for the local demonstration.
+
+### Demo completion record — 2026-08-19
+
+The active lane is complete locally under
+`footage/runs/t72_runtime_interpretability_demo/` with
+`HDC_PART_POINTS=1` and `HDC_PART_STRICT_POSE=1`:
+
+- 120/120 sampled frames were scored; the temporal result is `MATCH_FAMILY`
+  with `confirmed: true`, 114 `MATCH_LOOSE`, and 6 `MATCH_STRICT` frames;
+- 118 frames place one finite in-frame `barrel_tip`; 2 explicitly report
+  `missing_barrel_tip`; no frame uses fallback provenance;
+- all 120 display selections are `identity_first_hand` for this clip, so the
+  identity and display fields remain separately serialized but have equal pose
+  values here; mixed-bank tests separately prove `best_first_hand` can differ
+  without changing identity;
+- no frame entered refined crop coordinates and no frame was `REJECT`; focused
+  tests cover both abstention and the structurally downgraded REJECT payload;
+- the generated `run.json`, 120 frame artifacts, and `out.mp4` passed the D4
+  validation, and the actual placed/withheld records passed through the console
+  view-model harness;
+- an additional strict smoke run at
+  `footage/runs/t72_runtime_interpretability_demo_drive/` exercised the target
+  branch on real frames: 16 estimated real-memory identity winners all used
+  `best_first_hand`, 7 had a different serialized display pose, 34 frames
+  placed the tip, 84 explicitly abstained for orientation ambiguity, 2 reported
+  a missing visible tip, and none used fallback provenance;
+- the full repository suite passes: 557 tests.
+
+The production qualification tasks below remain intentionally unexecuted and
+must not be inferred from this demo result.
+
+## Current behavior and defect under test
+
+Today `Bank.query_with_index()` selects one unrestricted top-1 memory. The
+pipeline fixes that row's score, verdict, pose, and memory index, then
+`partpoints.place_safe()` uses the same pose to look up baked mesh anchors and
+map them through the live mask's canonical 64 x 64 geometry. There is no
+descriptor-level point matching, correspondence search, interpolation, or
+optical flow.
+
+The T-72 bank contains both first-hand render poses and real memories whose
+pose is second-hand/estimated. Both provenance classes currently drive the
+overlay identically. The hypothesis is that an estimated real-memory winner
+can identify the tank correctly while supplying a worse pose for barrel-point
+display. A raw `known` versus `estimated` cohort comparison cannot establish
+that cause because view, scale, and mask quality differ between cohorts. The
+primary test is therefore paired: evaluate the current identity pose and the
+fixed best-known display pose on every same locked frame.
+
+## Claim boundary
+
+- This qualifies a display-only T-72 barrel explanation on two view/scale
+  regimes from one new recording session. It is descriptive evidence for that
+  session, not a claim of multi-site or multi-vehicle generality.
+- Ground truth is proposed from the frozen silhouette and reviewed on frozen
+  RGB before any bank result is shown. Reviewers may correct a proposal on the
+  visible muzzle. The GT tooling must not read the bank, pose, annotation
+  sidecar, or evaluator output.
+- The benchmark measures visible 2-D muzzle placement. It does not validate
+  hidden/interior anchors, 3-D pose accuracy, or wheel identity.
+- The shipped runtime remains exactly SAM2 video propagation followed by HDC
+  bank identity. The added query is display-only and happens after all
+  decision-bearing fields are fixed.
+
+## Non-negotiable invariants
+
+- Scope is T-72 only. Never add T-72 rows to
+  `footage/eval_corpus/manifest.csv`; that corpus is shared by Shahed bank
+  evaluation and has no target-class discriminator.
+- `tests/test_partpoints_isolation.py` must pass **unchanged**. Do not edit it.
+- Join all artifacts on `(clip_id, clip-native frame index)`, exactly the
+  builder manifest's `frame` and runtime record's `index`; never join on list
+  or sheet position. Also record source PTS for traceability, but do not use it
+  as the join key.
+- The unrestricted identity query remains authoritative. A display query may
+  not overwrite `score`, `verdict`, `pose`, `memory_index`, tracked identity,
+  or temporal state.
+- Bank encoder constants and `data/banks/t72_v1.npz` are frozen.
+- All measurements read immutable, hash-verified masks and processed RGB.
+  Evaluation never re-runs SAM2.
+- Every sampled frame appears in the frame funnel, including empty masks,
+  area-gated masks, refinement, missing poses, ambiguity blocks, invisible
+  tips, and placed points. Abstention never disappears from a denominator.
+- A refined mask currently lives in an upscaled crop coordinate space. Until
+  an explicit inverse transform exists, runtime must withhold feature points
+  on refined masks and report the reason. Never serialize crop coordinates as
+  frame coordinates.
+- The qualified runtime output is `barrel_tip` only. `barrel_mid` and
+  `barrel_base` remain unqualified by this real-footage GT and must not be
+  promoted under this plan.
+- A per-frame `REJECT` does not revoke a latched track identity. The overlay may
+  remain as a shape explanation, but the UI must label its current HDC evidence
+  as low and must not present the point as a new identity decision. The JSON
+  payload must independently enforce that boundary: each REJECT-frame point is
+  `identified: false`, named `barrel_like_tip`, assigned to `SHAPE`, labeled
+  `BARREL-LIKE TIP`, and the enclosing `part_points` record carries
+  `evidence: "low"`.
+- Run the focused tests for each task and the full suite before any runtime
+  change is considered complete.
+
+## Fixed paths and artifact names
+
+Use these names consistently:
+
+```text
+data/evaluation/t72_keypoint_real_v1/config.json
+footage/keypoint_corpora/t72_keypoint_real_v1/
+  corpus.lock.json
+  manifest.csv
+  frames.jsonl
+  clips/<clip_id>.json
+  frames/<clip_id>/f<frame>.png
+  masks/<clip_id>/f<frame>.png
+  match_masks/<clip_id>/f<frame>.png
+data/annotations/gt/t72_keypoint_real_v1/
+  <clip_id>.review.json
+  <clip_id>.barrel.json
+  <clip_id>.sheet.png
+  inputs.lock.json
+footage/runs/t72_keypoint_real_v1/
+  offline_rows.jsonl
+  offline_report.json
+  OFFLINE_REPORT.md
+  runtime_parity.json
+  report.json
+  REPORT.md
+```
+
+`footage/keypoint_corpora/` is local bulk data and gets its own exact
+`.gitignore` entry. Existing MP4 ignore rules continue to cover source and cut
+clips; do not claim that all of `footage/` is ignored.
+
+All JSON, JSONL, CSV, Markdown, and contact-sheet writers use a same-directory
+temporary file, flush and `fsync`, then `os.replace`. The corpus is assembled
+in a sibling temporary directory on the same filesystem and atomically
+published only after validation. The final `v1` directory must not already
+exist. Any changed rerun uses `v2`; no tool deletes or replaces a published
+campaign.
+
+No task commits automatically. At a checkpoint, show the exact changed and
+untracked paths, run `git diff --check`, and wait for explicit commit
+authorization. If authorized, stage only the task's enumerated files, inspect
+`git diff --cached --name-only` and `git diff --cached --check`, then commit.
+Never stage a directory or absorb pre-existing work.
 
 ---
 
-### Task 1: Stage the clip and freeze its masks
+## Task 0: Establish and pin the prerequisite baseline — hard gate
 
-**Files:**
-- Create: `footage/clips/source/DJI_20250306125650_0002_W.MP4` (copy)
-- Create: `footage/clips/real/t72_range_a20s.mp4`, `footage/clips/real/t72_range_b20s.mp4`
-- Modify: `footage/README.md`
-- Create: `footage/eval_corpus/masks/t72_range_a20s/`, `footage/eval_corpus/masks/t72_range_b20s/` (tool output)
+### Why this gate exists
 
-**Interfaces:**
-- Consumes: nothing.
-- Produces: two clip ids `t72_range_a20s` and `t72_range_b20s` in `footage/eval_corpus/manifest.csv`, with columns `mask_path, clip_id, label, domain, group, suspect, row, frame, area, bbox_x, bbox_y, bbox_w, bbox_h`. Later tasks read masks via `mask_path` and join on `frame`.
+As audited on 2026-08-19, branch `northstar-vision` is at
+`f26e5f4f592b7c7e5fb6c376c9abe0bec29ae69c` with 148 dirty paths. Several
+required files exist only as untracked working-tree state, while
+`pipeline.py`, `CLAUDE.md`, `pyproject.toml`, and `uv.lock` already contain
+other work. A clean checkout of that HEAD cannot execute this plan, and the
+benchmark must not silently commit or discard those changes.
 
-- [ ] **Step 1: Copy the source clip**
+### Required baseline content
+
+The repository owner must first audit and intentionally land the active code,
+test, and packaging prerequisites, including:
+
+- `src/hdc_det/partpoints.py`, `pipeline.py`, `refine.py`, `hdc.py`,
+  `framesource.py`, `evalcore.py`, and `trackio.py`
+- `tests/test_partpoints.py`, `tests/test_partpoints_isolation.py`, and
+  `tests/test_eval_corpus.py`
+- `tools/build_eval_corpus.py`
+- the src-layout/dependency state in `pyproject.toml` and `uv.lock`
+- `footage/README.md`
+
+The isolated worktree must also have these immutable inputs at the configured
+paths: `data/banks/t72_v1.npz`, `data/banks/t72_v1.manifest.csv`,
+`data/annotations/t72_v1.points.json`, and
+`data/renders_t72/manifest.csv`. The repository owner decides whether they are
+tracked, LFS-managed, or explicitly installed local artifacts; this plan does
+not auto-add a 38 MB bank or alter ignore policy to hide it. In every case the
+hash/provenance preflight below is mandatory.
+
+Do not stash, reset, clean, or auto-commit the current 148 paths as part of
+this benchmark.
+
+### Baseline procedure
+
+- [ ] Record the prerequisite commit as `BASELINE_SHA`.
+- [ ] Require `git status --porcelain=v1` to print nothing in the source tree.
+- [ ] Confirm every required code/test/tool path exists in `BASELINE_SHA`, not
+      merely on disk, with `git cat-file -e "$BASELINE_SHA:<path>"`.
+- [ ] Install or copy the four immutable inputs into the isolated worktree by
+      an owner-approved method and verify they do not introduce unexplained
+      working-tree entries.
+- [ ] Create a new isolated worktree and branch from exactly `BASELINE_SHA`.
+- [ ] In that worktree, require a clean tracked tree and an empty staged diff.
+- [ ] Run:
 
 ```bash
-mkdir -p footage/clips/source
-cp "/Users/zhenye/Desktop/DJI_20250306125650_0002_W.MP4" \
-   footage/clips/source/DJI_20250306125650_0002_W.MP4
+uv sync --frozen
+uv run python -m pytest \
+  tests/test_partpoints.py \
+  tests/test_partpoints_isolation.py \
+  tests/test_eval_corpus.py -q
+uv run python -m pytest
 ```
 
-- [ ] **Step 2: Build a contact sheet to choose the two windows**
+Stop if any check fails. Do not reinterpret a baseline failure as a benchmark
+failure.
+
+### Pin the already-verified inputs
+
+The campaign config must contain these exact SHA-256 values:
+
+```text
+source video  c1429d870e2575e315346aba117d551c0470460bc7c4102096e0a5d21054f002
+T-72 bank     e01f55f285b1fc1a90011307c7e0e074ed90ee4a5d8bbea736312948b2f3f285
+bank manifest fb6def6dff788df0edde5eea73be082e7d3877ac0e5aaf795bb92d3abf24dd96
+sidecar       35e189b74432bdd9d7c38979a32184abcc00aa5d58102227050aa5f7856452c5
+render manifest 6ba4e563364183212bbfb2df401523c47878b158bee5c2e7b0f64882167e5b6c
+```
+
+A mismatch is a hard stop, not permission to update the expected hash.
+
+### Required provenance preflight
+
+The pinned bank has a known legacy metadata defect: all 2,236 rows currently
+carry `class_id == "shahed_136"` and `variant == "shahed_136"`, even though
+its render rows, render manifest, mesh, real-source paths, and annotation
+sidecar are the T-72 artifacts. Do not use, repair in memory, or silently
+reinterpret those two fields in this campaign. Record the anomaly in config,
+locks, and the final report.
+
+For display provenance, "first-hand T-72 pose" has one authoritative predicate:
+
+```text
+family == "render"
+and pose_confidence == "known"
+and mesh_id == "t72_sketchfab_glb_a"
+and source_group == "render:t72_sketchfab_glb_a"
+and memory_id starts with "render:t72_sketchfab_glb_a:"
+and the row's exact pose key exists in the locked sidecar
+```
+
+Task 0/1 must verify all of the following before corpus generation:
+
+- bank rows: 2,236 total, 2,027 satisfying the predicate, 209 estimated real;
+- the bank manifest and loaded bank agree row-for-row on pose, family,
+  confidence, mesh, source group, memory ID, and alias count;
+- the sidecar has `mesh_id == "t72_sketchfab_glb_a"`, `canon == 64`, and
+  `render_manifest_sha256` equal to the pinned render-manifest hash;
+- every first-hand row has a sidecar pose key;
+- candidate code never filters or labels provenance from `class_id` or
+  `variant`.
+
+Any mismatch is a hard stop. If the owner instead fixes/rebuilds the bank
+metadata, that is a separate prerequisite change with a new bank hash and a
+new campaign version; do not mutate the pinned bank inside this plan.
+
+**Task 0 exit:** a clean isolated worktree at `BASELINE_SHA`, all code
+prerequisites tracked, immutable data inputs explicitly installed, focused
+tests and full suite green, all five inputs matching their pinned hashes, and
+the explicit first-hand-pose predicate validated.
+
+---
+
+## Task 1: Select, configure, freeze, and lock the real-footage corpus
+
+### Files
+
+- Create: `data/evaluation/t72_keypoint_real_v1/config.json`
+- Create: `tools/freeze_keypoint_corpus.py`
+- Create: `tests/test_freeze_keypoint_corpus.py`
+- Modify: `.gitignore`
+- Modify: `footage/README.md`
+- Produce locally: `footage/keypoint_corpora/t72_keypoint_real_v1/`
+- Produce ignored MP4s under `footage/clips/source/` and
+  `footage/clips/real/`
+
+### Campaign configuration contract
+
+`config.json` is the only source of campaign choices. Do not leave window
+starts or seed boxes in shell variables or prose. Schema version 1 contains:
+
+```json
+{
+  "schema_version": 1,
+  "campaign_id": "t72_keypoint_real_v1",
+  "baseline_sha": "<40-hex BASELINE_SHA>",
+  "dataset": {
+    "target": "t72",
+    "label": "pos",
+    "domain": "real",
+    "group": "t72_range_20250306"
+  },
+  "source": {
+    "path": "footage/clips/source/DJI_20250306125650_0002_W.MP4",
+    "sha256": "c1429d870e2575e315346aba117d551c0470460bc7c4102096e0a5d21054f002"
+  },
+  "windows": [
+    {
+      "clip_id": "t72_range_a20s",
+      "regime": "large_oblique_barrel_protruding",
+      "cut_path": "footage/clips/real/t72_range_a20s.mp4",
+      "start_s": 0.0,
+      "duration_s": 20.0,
+      "seed_row": 0,
+      "seed_clip_frame": 0,
+      "seed_source_pts_s": 0.0,
+      "seed_box": [0, 0, 0, 0]
+    },
+    {
+      "clip_id": "t72_range_b20s",
+      "regime": "small_near_topdown_barrel_protruding",
+      "cut_path": "footage/clips/real/t72_range_b20s.mp4",
+      "start_s": 0.0,
+      "duration_s": 20.0,
+      "seed_row": 0,
+      "seed_clip_frame": 0,
+      "seed_source_pts_s": 0.0,
+      "seed_box": [0, 0, 0, 0]
+    }
+  ],
+  "cut": {"video_codec": "libx264", "crf": 18, "audio": false},
+  "sampling": {"fps": 6.0, "max_long_side": 1024},
+  "sam": {"hf_model": "facebook/sam2.1-hiera-tiny"},
+  "runtime": {
+    "min_area": 40,
+    "max_frac": 0.5,
+    "refine_max_px": 16,
+    "refine_loose": 0.60,
+    "hdc_strict": 0.70,
+    "hdc_loose": 0.50,
+    "part_gate": 0.60,
+    "part_points_enabled": true,
+    "part_strict_pose": false
+  },
+  "bank": {
+    "path": "data/banks/t72_v1.npz",
+    "sha256": "e01f55f285b1fc1a90011307c7e0e074ed90ee4a5d8bbea736312948b2f3f285",
+    "manifest_path": "data/banks/t72_v1.manifest.csv",
+    "manifest_sha256": "fb6def6dff788df0edde5eea73be082e7d3877ac0e5aaf795bb92d3abf24dd96"
+  },
+  "annotation": {
+    "path": "data/annotations/t72_v1.points.json",
+    "sha256": "35e189b74432bdd9d7c38979a32184abcc00aa5d58102227050aa5f7856452c5"
+  },
+  "provenance": {
+    "render_manifest_path": "data/renders_t72/manifest.csv",
+    "render_manifest_sha256": "6ba4e563364183212bbfb2df401523c47878b158bee5c2e7b0f64882167e5b6c",
+    "mesh_id": "t72_sketchfab_glb_a",
+    "source_group": "render:t72_sketchfab_glb_a",
+    "expected_rows": 2236,
+    "expected_first_hand_rows": 2027,
+    "expected_estimated_rows": 209,
+    "ignored_mislabeled_fields": ["class_id", "variant"]
+  },
+  "statistics": {
+    "canonical_success_px": 3.0,
+    "block_seconds": 2.0,
+    "bootstrap_repetitions": 10000,
+    "rng_seed": 720819
+  }
+}
+```
+
+The shown zero values are schema examples only. `validate-config --locked`
+must reject zero-area boxes, overlapping windows, placeholder hashes, a dirty
+or mismatched baseline, non-20-second durations, any `seed_row != 0` or
+`seed_clip_frame != 0`, and a Window B whose regime does not explicitly
+require a silhouette-protruding barrel. Requiring the first sampled row keeps
+the existing forward-only corpus builder faithful to runtime for this study;
+a later-seed campaign would need the runtime's reverse-then-forward pass.
+
+### Window and seed selection
+
+- [ ] Copy the pinned source into `footage/clips/source/` and verify its hash.
+- [ ] Produce a source contact sheet. Timestamp each tile **before** `tile`;
+      label source PTS/time, not the selected-output frame number. For example:
 
 ```bash
-ffmpeg -v error -i footage/clips/source/DJI_20250306125650_0002_W.MP4 \
-  -vf "select='not(mod(n\,150))',scale=320:-1,tile=8x4,drawtext=text='%{n}'" \
+ffmpeg -v error \
+  -i footage/clips/source/DJI_20250306125650_0002_W.MP4 \
+  -vf "fps=1/5,scale=320:-2,drawtext=text='%{pts\\:hms}':x=8:y=8:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=8x4" \
   -frames:v 1 -y /tmp/t72_range_pick.png
 ```
 
-Open `/tmp/t72_range_pick.png`. Pick two 20-second windows:
-- **Window a** — the tank large and oblique in frame (side or three-quarter view, barrel silhouetted against background).
-- **Window b** — the tank small and near-top-down (barrel over the hull, compact outline).
+- [ ] Choose two non-overlapping 20-second windows and record their exact
+      source start/end seconds in `config.json`:
+  - A: large, oblique/three-quarter, barrel clearly against background.
+  - B: smaller and near-top-down, but the barrel must still protrude from the
+    silhouette. A barrel wholly over the hull is not gradable by this study.
+- [ ] Cut both windows with the exact ffmpeg command recorded in config/clip
+      metadata; hash each result.
+- [ ] Decode the seed sampled row using `frames_from_video()` on the cut clip at
+      the configured FPS and long side. Record the sampled row, the cut clip's
+      clip-native frame index, and `source_pts_s = window.start_s + clip_pts_s`.
+      Record the full tank box in those processed-frame coordinates.
+- [ ] Run `validate-config --locked`; do not freeze until it passes.
 
-Record the chosen start seconds as `START_A` and `START_B`.
+### Freezer behavior
 
-- [ ] **Step 3: Cut the two windows**
+`tools/freeze_keypoint_corpus.py` wraps the existing
+`tools/build_eval_corpus.py` and always passes the dedicated staging corpus via
+`--corpus`, together with the config's fixed `label`, `domain`, and `group`.
+It builds both clips in one temporary root. It must never invoke the builder
+with its default corpus.
+
+Before invoking the sparse-mask builder, the wrapper independently samples and
+losslessly saves every processed RGB frame. It then validates the builder's
+mask-only manifest against that complete list. `frames.jsonl` has exactly one
+row per sampled frame, whether or not SAM emitted a usable mask. Required
+fields are:
+
+```text
+clip_id, sampled_row, frame, clip_pts_s, source_pts_s,
+frame_path, frame_sha256, width, height,
+mask_path|null, mask_sha256|null, raw_area, bbox|null, bbox_long_side,
+runtime_area_status, match_mask_path|null, match_mask_sha256|null,
+match_source|null, match_coordinate_space|null, refined,
+refinement_reason, refined_query_fallback,
+freeze_identity_score, freeze_identity_verdict, freeze_identity_pose,
+freeze_identity_index
+```
+
+Here `frame` is always the cut clip's native index produced by
+`frames_from_video()` and is the join key used by the builder and runtime.
+`source_pts_s` is provenance only.
+
+After raw freeze, the wrapper reproduces the baseline runtime's complete
+area/refinement/query-fallback branch using the pinned bank and resolved
+environment. It persists the **exact final silhouette HDC scored** under
+`match_masks/`, including an upscaled refined crop when applicable. The row
+records whether the refined query survived or fell back to raw SAM, plus
+`match_coordinate_space = "frame" | "upscaled_crop"`. This postpass must not
+alter the raw mask or RGB artifacts, and GT tooling is forbidden from using
+its bank result.
+
+The wrapper validates uniqueness of `(clip_id, frame)`, clip-native-index agreement
+between RGB and manifest rows, raw frame/mask dimensions, match-mask dimensions
+consistent with its coordinate-space tag, PNG mode, clip membership, and that
+all referenced paths remain inside the staging root.
+
+`corpus.lock.json` binds:
+
+- schema and campaign IDs plus `BASELINE_SHA`;
+- source and cut paths/hashes, exact source start/end, and cut commands;
+- seed row, clip-native frame, source PTS, processed box, FPS, max long side;
+- requested SAM model and resolved revision/checkpoint identity when
+  discoverable; the frozen mask hashes remain authoritative;
+- device and resolved `MIN_AREA`, `MAX_FRAC`, `HDC_REFINE_MAX_PX`,
+  `HDC_REFINE_LOOSE`, `HDC_STRICT`, `HDC_LOOSE`, `HDC_PART_GATE`,
+  `HDC_PART_POINTS`, and `HDC_PART_STRICT_POSE`; this campaign requires part
+  points enabled and records strict-pose mode even though the validated mixed
+  T-72 bank makes its candidate outcome invariant;
+- bank, bank-manifest, render-manifest, sidecar hashes and the validated
+  first-hand predicate/counts, including the quarantined class-label anomaly;
+- hashes of `uv.lock`, config, generator code, manifest, `frames.jsonl`, both
+  clip metadata files, every RGB frame, every raw mask, and every final match
+  mask;
+- generating Git SHA and a required `dirty: false` flag.
+
+Only after every check passes may the wrapper atomically rename staging to
+`footage/keypoint_corpora/t72_keypoint_real_v1/`. A `verify` subcommand
+recomputes all hashes and fails closed.
+
+`verify` also imports the live constants and fails if any resolved area,
+refinement, HDC, or part-point gate differs from the lock. Corpus generation,
+offline evaluation, runtime parity, and latency measurement all invoke this
+environment check before work begins.
+
+### Tests and execution
+
+- [ ] Write tests first for config rejection, path containment, one-row-per-
+      sampled-frame coverage, missing-mask rows, duplicate native indices,
+      raw/refined/fallback match-mask freezing, coordinate-space tags, bank /
+      sidecar / first-hand-predicate validation, environment mismatch, hash
+      mismatch, refusal to overwrite, and atomic publish cleanup. Mock
+      propagation; unit tests must not load SAM2.
+- [ ] Implement until this passes:
 
 ```bash
-ffmpeg -v error -ss $START_A -t 20 -i footage/clips/source/DJI_20250306125650_0002_W.MP4 \
-  -c:v libx264 -crf 18 -an -y footage/clips/real/t72_range_a20s.mp4
-ffmpeg -v error -ss $START_B -t 20 -i footage/clips/source/DJI_20250306125650_0002_W.MP4 \
-  -c:v libx264 -crf 18 -an -y footage/clips/real/t72_range_b20s.mp4
+uv run python -m pytest tests/test_freeze_keypoint_corpus.py \
+  tests/test_eval_corpus.py -q
 ```
 
-- [ ] **Step 4: Find each window's seed box**
+- [ ] Freeze once, then verify:
 
 ```bash
-uv run python - <<'EOF'
-import sys; sys.path.insert(0, "src")
-from hdc_det.framesource import frames_from_video
-from PIL import Image
-for tag in ("a", "b"):
-    idx, frame = next(iter(frames_from_video(
-        f"footage/clips/real/t72_range_{tag}20s.mp4", fps=6.0, max_long_side=1024)))
-    Image.fromarray(frame).save(f"/tmp/seed_{tag}.png")
-    print(tag, "native index", idx, "size", frame.shape)
-EOF
+uv run python tools/freeze_keypoint_corpus.py build \
+  --config data/evaluation/t72_keypoint_real_v1/config.json \
+  --output footage/keypoint_corpora/t72_keypoint_real_v1
+uv run python tools/freeze_keypoint_corpus.py verify \
+  --corpus footage/keypoint_corpora/t72_keypoint_real_v1
 ```
 
-Open `/tmp/seed_a.png` and `/tmp/seed_b.png`, read off the tank's bounding box in those (already processed, long-side 1024) coordinates. Record as `x1 y1 x2 y2` per window.
+- [ ] Inspect an RGB contact sheet with mask contours, clip-native frame IDs, and
+      statuses for both clips. If either track is mostly off-target, discard
+      this unpublished campaign, change the config/version, and freeze anew.
+- [ ] Add the two exact windows/seed boxes and campaign path to
+      `footage/README.md`.
 
-- [ ] **Step 5: Freeze the masks with the existing corpus builder**
-
-```bash
-uv run python tools/build_eval_corpus.py \
-  --video footage/clips/real/t72_range_a20s.mp4 --clip-id t72_range_a20s \
-  --label pos --domain real --group t72_range \
-  --seed-frame 0 --seed-box $A_X1 $A_Y1 $A_X2 $A_Y2 \
-  --fps 6 --max-long-side 1024
-
-uv run python tools/build_eval_corpus.py \
-  --video footage/clips/real/t72_range_b20s.mp4 --clip-id t72_range_b20s \
-  --label pos --domain real --group t72_range \
-  --seed-frame 0 --seed-box $B_X1 $B_Y1 $B_X2 $B_Y2 \
-  --fps 6 --max-long-side 1024
-```
-
-- [ ] **Step 6: Verify the corpus rows landed and the masks are on the tank**
-
-```bash
-uv run python - <<'EOF'
-import csv, collections, numpy as np
-from PIL import Image
-rows = [r for r in csv.DictReader(open("footage/eval_corpus/manifest.csv"))
-        if r["clip_id"].startswith("t72_range_")]
-by = collections.Counter(r["clip_id"] for r in rows)
-print(dict(by))
-assert by, "no t72_range rows in the manifest"
-for cid in by:
-    sel = [r for r in rows if r["clip_id"] == cid]
-    side = [max(int(r["bbox_w"]), int(r["bbox_h"])) for r in sel]
-    print(f"{cid}: n={len(sel)} long-side median {np.median(side):.0f}px "
-          f"min {min(side)} max {max(side)}")
-    m = np.asarray(Image.open(f"footage/eval_corpus/{sel[0]['mask_path']}")) > 0
-    assert m.any(), "first mask is empty"
-EOF
-```
-
-Then eyeball a contact sheet of mask contours over frames — **join on `frame`, not on list position**:
-
-```bash
-uv run python - <<'EOF'
-import sys, csv; sys.path.insert(0, "src")
-import numpy as np
-from PIL import Image, ImageDraw
-from hdc_det.framesource import frames_from_video
-for cid in ("t72_range_a20s", "t72_range_b20s"):
-    rows = [r for r in csv.DictReader(open("footage/eval_corpus/manifest.csv"))
-            if r["clip_id"] == cid]
-    frames = {i: f for i, f in frames_from_video(
-        f"footage/clips/real/{cid}.mp4", fps=6.0, max_long_side=1024)}
-    tiles = []
-    for r in rows[::max(1, len(rows) // 12)][:12]:
-        fr = frames[int(r["frame"])]
-        m = np.asarray(Image.open(f"footage/eval_corpus/{r['mask_path']}")) > 0
-        im = Image.fromarray(fr.astype(np.uint8)).convert("RGB")
-        ov = Image.new("RGB", im.size, (255, 0, 0))
-        im = Image.composite(ov, im, Image.fromarray((m * 120).astype(np.uint8)))
-        tiles.append(im.resize((341, 192), Image.LANCZOS))
-    c = Image.new("RGB", (341 * 4, 192 * 3))
-    for k, t in enumerate(tiles):
-        c.paste(t, ((k % 4) * 341, (k // 4) * 192))
-    c.save(f"/tmp/verify_{cid}.png")
-    print(f"/tmp/verify_{cid}.png")
-EOF
-```
-
-Open both. **If the mask is not on the tank in most tiles, stop and re-pick the seed box** — every downstream number depends on this.
-
-- [ ] **Step 7: Register the clips in the footage README**
-
-Add to the `clips/real/` table row in `footage/README.md`:
-
-```markdown
-| `clips/real/` | real T-72, pier site 2025-03-05 (session 1) | `t72_pier_close20s.mp4`, `t72_pier_drive20s.mp4` |
-| `clips/real/` | real T-72, range/track site 2025-03-06 (session 2, independent) | `t72_range_a20s.mp4` (large oblique), `t72_range_b20s.mp4` (small top-down) |
-```
-
-And under the standard-seed-boxes list:
-
-```markdown
-- `t72_range_a20s.mp4`: `--seed-frame 0 --seed-box $A_X1 $A_Y1 $A_X2 $A_Y2`
-- `t72_range_b20s.mp4`: `--seed-frame 0 --seed-box $B_X1 $B_Y1 $B_X2 $B_Y2`
-- source: `clips/source/DJI_20250306125650_0002_W.MP4` (161 s, 1920x1080, 30 fps)
-```
-
-Replace the `$` placeholders with the actual numbers recorded in Step 4.
-
-- [ ] **Step 8: Commit**
-
-`footage/` is gitignored, so only the README change is tracked.
-
-```bash
-git add footage/README.md
-git commit -m "docs: register t72_range 20s windows (2025-03-06, second T-72 site)"
-```
+**Task 1 exit:** an immutable, dedicated, verified two-clip corpus; no T-72
+rows in `footage/eval_corpus`; and a complete sampled-frame funnel.
 
 ---
 
-### Task 2: Bank-independent barrel-tip extractor
+## Task 2: Implement the bank-independent barrel-tip proposal extractor
 
-**Files:**
+### Files
+
 - Create: `tools/barrel_tip.py`
-- Test: `tests/test_barrel_tip.py`
+- Create: `tests/test_barrel_tip.py`
 
-**Interfaces:**
-- Consumes: `hdc_det.partpoints.canon_geometry`, `canonical_image`, `from_canonical` (pure mask geometry — reads no bank, pose, or annotation, so independence holds).
-- Produces:
-  - `thin_structure(canon_mask, radius=2) -> np.ndarray[bool]` — operates on a canonical 64×64 mask.
-  - `barrel_tip(mask, radius=2, min_area=8) -> tuple[float, float] | None` — `(x, y)` in **image** pixel coordinates, `None` when no qualifying protrusion exists.
-
-**Why extraction happens in the canonical frame:** a fixed-pixel opening is scale-dependent. At 1024 long-side a T-72's barrel is roughly 11 px thick, so `binary_opening(disk(2))` would leave it intact and every frame would wrongly report "no barrel". Normalising to the canonical 64×64 frame first makes the barrel ~2 px regardless of range, which is the regime the 2026-08-19 measurements validated. The tip is mapped back to image coordinates for the ground-truth record.
-
-- [ ] **Step 1: Write the failing test**
-
-Create `tests/test_barrel_tip.py`:
+### API and dependency contract
 
 ```python
-import numpy as np
-
-from barrel_tip import barrel_tip, thin_structure
-
-
-def hull_with_barrel(h=120, w=200):
-    """A tank-like hull with a thin gun barrel pointing right."""
-    m = np.zeros((h, w), bool)
-    m[40:80, 20:120] = True          # hull
-    m[57:62, 120:190] = True         # barrel: 5 px thick, tip at x=189
-    return m
-
-
-def bare_hull(h=120, w=200):
-    m = np.zeros((h, w), bool)
-    m[40:80, 20:120] = True
-    return m
-
-
-def canon_of(mask):
-    from hdc_det.partpoints import canon_geometry, canonical_image
-    return np.asarray(canonical_image(mask, canon_geometry(mask))) > 127
-
-
-class TestThinStructure:
-    def test_isolates_the_barrel_not_the_hull(self):
-        thin = thin_structure(canon_of(hull_with_barrel()))
-        assert thin.any()
-        # the thin part sits to the right of the hull's canonical centre
-        ys, xs = np.nonzero(thin)
-        assert xs.mean() > 32
-
-    def test_bare_hull_has_almost_no_thin_structure(self):
-        assert thin_structure(canon_of(bare_hull())).sum() < 8
-
-
-class TestBarrelTip:
-    def test_finds_the_far_end_of_the_barrel(self):
-        x, y = barrel_tip(hull_with_barrel())
-        # canonical round-trip quantises to ~3 image px at this scale
-        assert 183 <= x <= 193
-        assert 52 <= y <= 67
-
-    def test_bare_hull_has_no_tip(self):
-        assert barrel_tip(bare_hull()) is None
-
-    def test_empty_mask_has_no_tip(self):
-        assert barrel_tip(np.zeros((20, 20), bool)) is None
-
-    def test_speck_is_rejected_by_min_area(self):
-        m = bare_hull()
-        m[10:12, 10:12] = True                        # 4 px speck, not a barrel
-        assert barrel_tip(m, min_area=8) is None
-
-    def test_tip_is_scale_invariant(self):
-        """A fixed-pixel opening would fail this; canonical extraction must not."""
-        big = np.zeros((480, 800), bool)
-        big[160:320, 80:480] = True                   # hull, 4x the fixture
-        big[228:248, 480:760] = True                  # barrel, 20 px thick
-        x, y = barrel_tip(big)
-        assert x > 700, "barrel not found at 4x scale"
-
-    def test_tip_is_independent_of_translation(self):
-        a = barrel_tip(hull_with_barrel())
-        b = barrel_tip(np.roll(hull_with_barrel(), 7, axis=1))
-        assert abs((b[0] - a[0]) - 7) <= 3
+def canonical_geometry(mask: np.ndarray) -> dict | None: ...
+def to_canonical(point: tuple[float, float], geometry: dict) -> tuple[float, float]: ...
+def from_canonical(point: tuple[float, float], geometry: dict) -> tuple[float, float]: ...
+def canonical_mask(mask: np.ndarray, geometry: dict) -> np.ndarray: ...
+def thin_structure(canon_mask: np.ndarray, radius: int = 2) -> np.ndarray: ...
+def barrel_tip(mask: np.ndarray, radius: int = 2,
+               min_area: int = 8) -> tuple[float, float] | None: ...
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+This module must not import anything from `hdc_det`, nor read a bank, pose,
+sidecar, manifest provenance, or evaluator result. It independently implements
+the inclusive-bbox, aspect-preserving 64 x 64 normalization used for the
+proposal and validates the affine against hand-computed fixtures. This avoids
+automatically sharing a production coordinate bug with the yardstick.
 
-Run: `uv run python -m pytest tests/test_barrel_tip.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'barrel_tip'`
+Algorithm:
 
-- [ ] **Step 3: Write the implementation**
+1. Convert the non-empty mask's inclusive bbox to a centered 64 x 64 binary
+   canonical mask using bilinear resize and `>127` thresholding.
+2. Compute `opened = binary_opening(canon, disk(radius))` and
+   `residual = canon & ~opened`.
+3. Label residual components. Ignore every component smaller than `min_area`.
+4. Select the largest qualifying thin component; choose its pixel farthest
+   from the opened body's center of mass.
+5. Map that canonical pixel back to image coordinates. Return `None` for an
+   empty mask, missing opened body, or no qualifying component.
 
-Create `tools/barrel_tip.py`:
+The extractor is a proposal mechanism, not unquestioned ground truth. Human
+review in Task 3 handles an antenna, tow cable, background spur, lost barrel,
+or canonical quantization error.
 
-```python
-"""Bank-independent barrel-tip extraction from a silhouette.
+### Required tests
 
-Ground truth for the part-point benchmark must not come from the bank, the
-winning pose, or the annotation sidecar -- otherwise the benchmark grades the
-overlay against itself. This derives the tip from the mask alone: the gun
-barrel is the silhouette's thin protrusion, and its tip is the point of that
-protrusion furthest from the hull's centre of mass.
+- [ ] Horizontal hull-plus-barrel isolates the barrel and finds its far tip.
+- [ ] A bare hull returns `None`. For the morphology diagnostic, assert that
+      the **largest connected residual component** is `< min_area`; do not
+      assert total residual pixels `< 8`. Disk opening leaves four harmless
+      three-pixel corners (12 pixels total).
+- [ ] Empty mask returns `None`.
+- [ ] A disconnected four-pixel speck does not become a tip.
+- [ ] Four-times scale preserves the physical tip within canonical
+      quantization tolerance.
+- [ ] Translation shifts the returned point by the same amount.
+- [ ] Left-facing and vertical synthetic barrels choose the far endpoint, not
+      a hard-coded rightmost point.
+- [ ] AST/import audit proves the module has no `hdc_det`, bank, pose, or
+      sidecar dependency.
 
-Extraction runs in the canonical 64x64 frame. A fixed-pixel opening would be
-scale-dependent: at 1024 long-side a T-72 barrel is ~11 px thick and a 2 px
-opening leaves it intact, so every frame would wrongly report "no barrel".
-Normalising first makes the barrel ~2 px at any range -- the regime the
-2026-08-19 measurements validated -- and the tip is mapped back to image
-coordinates afterwards.
-
-Known bias: this can only find a tip where segmentation kept the barrel.
-Frames where the mask lost it are exactly the hard cases, and they are absent
-from the positive ground-truth set by construction. Callers must record that.
-"""
-import numpy as np
-from scipy import ndimage as ndi
-
-from hdc_det.partpoints import canon_geometry, canonical_image, from_canonical
-
-
-def _disk(radius):
-    y, x = np.ogrid[-radius:radius + 1, -radius:radius + 1]
-    return x * x + y * y <= radius * radius
-
-
-def thin_structure(canon_mask, radius=2):
-    """The part of a CANONICAL mask carried by structures thinner than ~2*radius."""
-    canon_mask = np.asarray(canon_mask, dtype=bool)
-    if not canon_mask.any():
-        return np.zeros_like(canon_mask)
-    return canon_mask & ~ndi.binary_opening(canon_mask, structure=_disk(radius))
-
-
-def barrel_tip(mask, radius=2, min_area=8):
-    """(x, y) of the barrel tip in IMAGE coordinates, or None.
-
-    None is the honest answer for a silhouette that lost its barrel; callers
-    record it as `barrel_visible: false` rather than dropping the frame.
-    """
-    mask = np.asarray(mask, dtype=bool)
-    geometry = canon_geometry(mask)
-    if geometry is None:
-        return None
-    canon = np.asarray(canonical_image(mask, geometry)) > 127
-    hull = ndi.binary_opening(canon, structure=_disk(radius))
-    if not hull.any():
-        return None
-    labels, count = ndi.label(canon & ~hull)
-    if count == 0:
-        return None
-    sizes = np.bincount(labels.ravel())[1:]
-    best = int(np.argmax(sizes)) + 1
-    if sizes[best - 1] < min_area:
-        return None
-    ys, xs = np.nonzero(labels == best)
-    cy, cx = ndi.center_of_mass(hull)
-    far = int(np.argmax((xs - cx) ** 2 + (ys - cy) ** 2))
-    return from_canonical((float(xs[far]), float(ys[far])), geometry)
-```
-
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `uv run python -m pytest tests/test_barrel_tip.py -v`
-Expected: PASS, 7 tests
-
-- [ ] **Step 5: Commit**
+That is eight behavioral groups; keep the test count/report accurate.
 
 ```bash
-git add tools/barrel_tip.py tests/test_barrel_tip.py
-git commit -m "feat: bank-independent barrel-tip extraction for keypoint ground truth"
+uv run python -m pytest tests/test_barrel_tip.py -q
 ```
+
+**Task 2 exit:** all eight groups pass, including the corrected bare-hull
+component assertion, and the extractor is statically bank/pose-independent.
 
 ---
 
-### Task 3: Ground-truth tool
+## Task 3: Propose, blindly review, finalize, and lock barrel ground truth
 
-**Files:**
+### Files
+
 - Create: `tools/label_barrel_gt.py`
-- Create (output): `data/annotations/gt/<clip_id>.barrel.json`, `data/annotations/gt/<clip_id>.sheet.png`
+- Create: `tests/test_label_barrel_gt.py`
+- Produce: `data/annotations/gt/t72_keypoint_real_v1/*`
 
-**Interfaces:**
-- Consumes: `barrel_tip.barrel_tip`, the corpus manifest from Task 1.
-- Produces: GT JSON with `{"schema_version": 1, "clip_id", "method", "radius", "bias_note", "frames": [{"frame": int, "mask_path": str, "barrel_visible": bool, "tip": [x, y] | null, "accepted": bool}]}`. Task 4 reads only frames where `barrel_visible and accepted`.
+### Workflow
 
-- [ ] **Step 1: Write the implementation**
+The tool has `propose`, `review`, `finalize`, and `verify` subcommands.
 
-Create `tools/label_barrel_gt.py`:
+`propose` verifies `corpus.lock.json`, iterates **every** `frames.jsonl` row,
+and writes an initial review record with `review_status: "pending"`. It emits a
+contact sheet whose tiles show the frozen RGB crop with context, clip-native
+frame ID, raw SAM contour, a refinement-candidate status/inset when one exists,
+and the proposed muzzle crosshair. A crop-space refinement is never overlaid as
+if it were in frame coordinates. The tool must not call the bank to decide
+refined-query fallback, and it never shows current or candidate part-point
+output.
 
-```python
-"""Propose barrel-tip ground truth on a frozen-mask clip, for human review.
+`review` starts a resumable local review page on `127.0.0.1` using the already
+pinned FastAPI/Uvicorn dependencies. Do not use OpenCV HighGUI: the project
+ships `opencv-python-headless`. The page draws the frozen RGB and raw-mask /
+proposal overlays on a browser canvas and supports:
 
-Reads masks that tools/build_eval_corpus.py already froze, so nothing is
-re-propagated and the ground truth is stable across runs.
+- `a`: accept the proposal as the visible muzzle;
+- canvas click then `c`: store a corrected visible-muzzle coordinate;
+- `r`: reject a non-barrel proposal;
+- `n`: mark muzzle not visible/occluded;
+- `u`: mark blur or geometry ungradable;
+- `q`: atomically save and resume later.
 
-Run:
-    uv run python tools/label_barrel_gt.py --clip-id t72_range_a20s
-    # review data/annotations/gt/t72_range_a20s.sheet.png, then:
-    uv run python tools/label_barrel_gt.py --clip-id t72_range_a20s --reject 3,7,12
-"""
-import argparse
-import csv
-import json
-import os
+The review server binds loopback only, makes no network requests, serves only
+hash-allowlisted campaign files, rejects paths from the client, and writes
+decisions through a tested state-machine API. Unit tests use FastAPI's test
+client; no GUI is required in CI.
 
-import numpy as np
-from PIL import Image, ImageDraw
+The review service receives an allowlisted projection only:
+`clip_id`, `frame`, RGB path/hash, raw-mask path/hash, raw bbox/status, proposal,
+and review state. It must never serialize `freeze_identity_*`, final-match
+identity fields, display eligibility, bank metadata, or candidate fields to
+the browser. Test the HTTP payload keys, not merely the Python imports.
 
-from barrel_tip import barrel_tip
+The reviewer must see every sampled frame, including missing masks and missing
+proposals, so a visible muzzle missed by morphology can be corrected rather
+than silently dropped. The review UI must not import or load the bank,
+sidecar, baseline predictions, candidate predictions, or offline report.
 
-BIAS_NOTE = (
-    "Tips are derived from the mask's own thin structure, so a tip exists only "
-    "where segmentation kept the barrel. Frames that lost it are recorded with "
-    "barrel_visible=false and cannot be graded. Any accuracy computed from this "
-    "set is an OPTIMISTIC bound. Closing the gap needs hand-labelled tips. "
-    "This GT is also unusable for grading a geometry-driven placement method, "
-    "which would share this extraction."
-)
-CORPUS = "footage/eval_corpus"
-OUT_DIR = "data/annotations/gt"
+Each reviewed frame records:
 
-
-def load_rows(clip_id):
-    with open(os.path.join(CORPUS, "manifest.csv"), newline="") as fh:
-        rows = [r for r in csv.DictReader(fh) if r["clip_id"] == clip_id]
-    if not rows:
-        raise SystemExit(f"no manifest rows for clip_id {clip_id!r}")
-    return sorted(rows, key=lambda r: int(r["frame"]))
-
-
-def propose(clip_id, radius, min_area):
-    frames = []
-    for row in load_rows(clip_id):
-        mask = np.asarray(Image.open(os.path.join(CORPUS, row["mask_path"]))) > 0
-        tip = barrel_tip(mask, radius=radius, min_area=min_area)
-        frames.append({"frame": int(row["frame"]), "mask_path": row["mask_path"],
-                       "barrel_visible": tip is not None,
-                       "tip": None if tip is None else [round(tip[0], 1),
-                                                        round(tip[1], 1)],
-                       "accepted": tip is not None})
-    return frames
-
-
-def render_sheet(clip_id, frames, path, cols=6):
-    shown = [f for f in frames if f["barrel_visible"]]
-    if not shown:
-        print("no barrel-visible frames; sheet not written")
-        return
-    tiles = []
-    for i, rec in enumerate(shown):
-        mask = np.asarray(Image.open(os.path.join(CORPUS, rec["mask_path"]))) > 0
-        ys, xs = np.nonzero(mask)
-        pad = 30
-        box = (max(0, xs.min() - pad), max(0, ys.min() - pad),
-               min(mask.shape[1], xs.max() + pad), min(mask.shape[0], ys.max() + pad))
-        im = Image.fromarray((mask * 255).astype(np.uint8)).convert("RGB").crop(box)
-        d = ImageDraw.Draw(im)
-        x, y = rec["tip"][0] - box[0], rec["tip"][1] - box[1]
-        d.line([(x - 9, y), (x + 9, y)], fill=(255, 0, 0), width=2)
-        d.line([(x, y - 9), (x, y + 9)], fill=(255, 0, 0), width=2)
-        im = im.resize((240, 180), Image.NEAREST)
-        ImageDraw.Draw(im).text((4, 4), f"#{i} f{rec['frame']}", fill=(255, 255, 0))
-        tiles.append(im)
-    rows = (len(tiles) + cols - 1) // cols
-    sheet = Image.new("RGB", (240 * cols, 180 * rows), (0, 0, 0))
-    for i, t in enumerate(tiles):
-        sheet.paste(t, ((i % cols) * 240, (i // cols) * 180))
-    sheet.save(path)
-    print(f"sheet -> {path}  ({len(tiles)} proposals, index #N is the --reject key)")
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--clip-id", required=True)
-    ap.add_argument("--radius", type=int, default=2)
-    ap.add_argument("--min-area", type=int, default=8)
-    ap.add_argument("--reject", default="",
-                    help="comma-separated sheet indices (#N) to mark accepted=false")
-    args = ap.parse_args()
-
-    os.makedirs(OUT_DIR, exist_ok=True)
-    out = os.path.join(OUT_DIR, f"{args.clip_id}.barrel.json")
-
-    if args.reject and os.path.exists(out):
-        payload = json.load(open(out))
-        shown = [f for f in payload["frames"] if f["barrel_visible"]]
-        for token in args.reject.split(","):
-            token = token.strip()
-            if token:
-                shown[int(token)]["accepted"] = False
-    else:
-        payload = {"schema_version": 1, "clip_id": args.clip_id,
-                   "method": "thin_structure_far_endpoint", "radius": args.radius,
-                   "min_area": args.min_area, "bias_note": BIAS_NOTE,
-                   "frames": propose(args.clip_id, args.radius, args.min_area)}
-        render_sheet(args.clip_id, payload["frames"],
-                     os.path.join(OUT_DIR, f"{args.clip_id}.sheet.png"))
-
-    with open(out, "w") as fh:
-        json.dump(payload, fh, indent=1)
-    n = sum(1 for f in payload["frames"] if f["barrel_visible"] and f["accepted"])
-    total = len(payload["frames"])
-    print(f"{out}: {n} accepted GT tips / {total} frames "
-          f"({n / max(total, 1):.0%} coverage)")
-
-
-if __name__ == "__main__":
-    main()
+```json
+{
+  "clip_id": "t72_range_a20s",
+  "frame": 150,
+  "frame_sha256": "...",
+  "mask_sha256": "... or null",
+  "runtime_status": "eligible",
+  "proposal_tip": [421.3, 188.7],
+  "review_status": "accepted",
+  "tip": [421.3, 188.7],
+  "reason": null
+}
 ```
 
-- [ ] **Step 2: Generate proposals for both clips**
+Allowed review states are `accepted`, `corrected`, `rejected`, `not_visible`,
+and `ungradable`. `accepted` must preserve the proposal; `corrected` requires a
+finite in-frame clicked point and reason; the other states require `tip: null`
+and a reason. `pending` is never evaluable.
+
+`finalize` requires reviewer ID, explicit-offset review timestamp, extractor
+parameters, corpus-lock hash, per-frame RGB/mask hashes, and a bias note. It
+rejects duplicates, unknown clip-native frames, out-of-frame tips, pending rows,
+and any hash mismatch. It writes one `<clip_id>.barrel.json` per clip.
+
+After both files finalize, create `inputs.lock.json`. It binds
+`BASELINE_SHA`, the config and corpus-lock hashes, source/cut/mask/frame hashes,
+final match-mask hashes, bank and bank-manifest hashes, render-manifest hash,
+sidecar hash, resolved runtime configuration, both GT hashes, reviewer
+metadata, and GT tool hash. The evaluator verifies this lock before loading a
+bank or mask.
+
+### Evidence minima
+
+Report the entire funnel per clip:
+
+```text
+sampled -> SAM mask -> runtime area-valid -> unrefined coordinate-valid
+-> proposal -> human visible -> accepted/corrected -> ambiguity-pass -> drawn
+```
+
+Before evaluation, each window independently requires at least:
+
+- 20 `accepted` or `corrected` visible tips on runtime-area-valid,
+  unrefined frames;
+- no `pending` rows;
+- a recorded disposition for every sampled frame.
+
+Totals from Window A may not compensate for Window B. If a window lacks 20
+eligible tips, choose a new non-overlapping window under a new campaign
+version; do not tune the extractor after seeing bank results.
+
+### Tests and commands
+
+- [ ] Test full-frame coverage, default-pending behavior, clip-native-index joins,
+      review state transitions and loopback/path containment, blind dependency
+      audit, corrected coordinates, atomic resume, minima per clip, and lock
+      tamper detection.
+- [ ] Run:
 
 ```bash
-uv run python tools/label_barrel_gt.py --clip-id t72_range_a20s
-uv run python tools/label_barrel_gt.py --clip-id t72_range_b20s
+uv run python -m pytest tests/test_label_barrel_gt.py \
+  tests/test_barrel_tip.py -q
+uv run python tools/label_barrel_gt.py propose \
+  --config data/evaluation/t72_keypoint_real_v1/config.json
+uv run python tools/label_barrel_gt.py review \
+  --config data/evaluation/t72_keypoint_real_v1/config.json \
+  --reviewer "$USER" --host 127.0.0.1 --port 7801
+uv run python tools/label_barrel_gt.py finalize \
+  --config data/evaluation/t72_keypoint_real_v1/config.json \
+  --reviewer "$USER"
+uv run python tools/label_barrel_gt.py verify \
+  --inputs-lock data/annotations/gt/t72_keypoint_real_v1/inputs.lock.json
 ```
 
-- [ ] **Step 3: Review the sheets and reject bad proposals**
-
-Open `data/annotations/gt/t72_range_a20s.sheet.png` and `..._b20s.sheet.png`. A proposal is **bad** when the crosshair sits on something that is not the gun muzzle — an antenna, a tow cable, a mask spur, or the hull edge. Note the `#N` indices and reject them:
-
-```bash
-uv run python tools/label_barrel_gt.py --clip-id t72_range_a20s --reject 3,7,12
-uv run python tools/label_barrel_gt.py --clip-id t72_range_b20s --reject 1,5
-```
-
-Use the actual bad indices. If none are bad, skip the reject call.
-
-- [ ] **Step 4: Confirm enough GT survived**
-
-```bash
-uv run python - <<'EOF'
-import json
-total = 0
-for cid in ("t72_range_a20s", "t72_range_b20s"):
-    d = json.load(open(f"data/annotations/gt/{cid}.barrel.json"))
-    n = sum(1 for f in d["frames"] if f["barrel_visible"] and f["accepted"])
-    print(f"{cid}: {n} accepted / {len(d['frames'])} frames")
-    total += n
-print("total accepted GT tips:", total)
-assert total >= 20, "too few GT tips to support a median; widen the windows"
-EOF
-```
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add tools/label_barrel_gt.py data/annotations/gt/
-git commit -m "feat: bank-independent barrel-tip ground truth for the t72_range windows"
-```
+**Task 3 exit:** reviewed, bank-independent, hash-bound GT with at least 20
+eligible visible tips in each window and no pending or silently omitted frame.
 
 ---
 
-### Task 4: The real-footage placement benchmark
+## Task 4: Run the paired offline baseline-versus-display-pose trial
 
-**Files:**
+### Files
+
 - Create: `tools/eval_partpoints_real.py`
-- Create (output): `footage/runs/t72_keypoint_real/REPORT.md`, `footage/runs/t72_keypoint_real/report.json`
+- Create: `tests/test_eval_partpoints_real.py`
+- Produce: `footage/runs/t72_keypoint_real_v1/offline_rows.jsonl`
+- Produce: `footage/runs/t72_keypoint_real_v1/offline_report.json`
+- Produce: `footage/runs/t72_keypoint_real_v1/OFFLINE_REPORT.md`
 
-**Interfaces:**
-- Consumes: GT JSON from Task 3, corpus masks from Task 1, `hdc_det.partpoints.place`, `hdc_det.hdc.Bank`.
-- Produces: `report.json` with per-frame rows `{clip_id, frame, score, pose, pose_confidence, blocked, gate, error_px, long_side}` and aggregate blocks keyed `known` / `estimated`. Task 6 re-runs this same tool for the after-number.
+### Evaluator isolation and candidate definition
 
-- [ ] **Step 1: Write the implementation**
+The evaluator verifies `inputs.lock.json` before reading any input. It may use
+production constants, query, geometry, and placement functions to reproduce
+current behavior, but it consumes the frozen final match mask rather than
+re-running refinement. It must implement candidate selection as a private
+offline reference and must **not** import a future `display_pose()`
+implementation; otherwise the code under consideration would define its own
+expected result.
 
-Create `tools/eval_partpoints_real.py`:
+For each sampled frame, write a row carrying its GT disposition and shared
+runtime funnel status. For each accepted/corrected visible GT frame that has a
+raw mask, continue through the placement trial:
+
+1. Load the frozen RGB, raw SAM mask, and final match mask by clip-native frame
+   index and verify every hash.
+2. Verify the recorded area decision and live environment against the lock;
+   do not recompute a different campaign policy.
+3. If the frozen final match mask has
+   `match_coordinate_space == "upscaled_crop"`, record
+   `refined_coordinate_space` and make the campaign
+   inconclusive; do not grade crop coordinates as frame coordinates.
+4. Query the full bank exactly once on the frozen final match mask and compare
+   the result with the freeze-time identity snapshot.
+5. Preserve `identity_score`, `identity_verdict`, `identity_pose`, and
+   `identity_index` unchanged.
+6. Record the per-frame verdict as evidence context and evaluate baseline
+   placement with `identity_pose`; a `REJECT` is a low-evidence shape
+   explanation, not a new identity claim.
+7. Compute the fixed candidate:
+   - if `identity_index` satisfies the locked first-hand T-72 predicate, reuse
+     it;
+   - otherwise score the same mask, restrict indices to
+     rows satisfying that complete predicate, and take the deterministic
+     lowest-index argmax;
+   - if no first-hand row or score exists, candidate pose is `None`; never fall
+     back to the identity pose in this trial.
+8. Evaluate candidate placement on the same match mask and same GT.
+
+Record candidate score, score margin to the next first-hand row, memory index,
+`family`, `pose_confidence`, `alias_count`, and display pose as diagnostics.
+No candidate score or margin threshold may be invented after results are seen.
+
+### Exhaustive row schema
+
+Write one row for every `frames.jsonl` row. `geometry_eligible` is true only for
+accepted/corrected visible GT with a hash-valid raw mask inside the runtime area
+gates and no unresolved refined coordinate space. `display_eligible` further
+requires a non-null unchanged full-bank query; the per-frame verdict is a
+diagnostic stratum, not an eligibility switch, because post-latch low evidence
+does not revoke identity. Frame/mask/area/query failures remain in the full
+funnel. Placement abstentions on a display-eligible row are failures in that
+fixed denominator. Keep identity and display fields separate:
+
+```text
+clip_id, frame, clip_pts_s, source_pts_s, frame_sha256, mask_sha256,
+match_mask_sha256, gt_status, gt_tip, geometry_eligible, display_eligible,
+match_source, match_coordinate_space, refinement_reason,
+target_long_side, area_status,
+identity_score, identity_verdict, identity_index, identity_pose,
+identity_pose_confidence,
+baseline_status, baseline_gate, baseline_point, baseline_error_px,
+baseline_error_canonical, baseline_error_normalized,
+candidate_index, display_pose, display_pose_source, candidate_score,
+candidate_margin, candidate_alias_count,
+candidate_status, candidate_gate, candidate_point, candidate_error_px,
+candidate_error_canonical, candidate_error_normalized
+```
+
+Statuses are exhaustive and mutually exclusive:
+
+```text
+drawn, frame_missing, mask_missing, area_floor, area_ceiling, query_none,
+refined_coordinate_space, no_first_hand_pose,
+annotation_missing,
+missing_pose_key, orientation_ambiguous, missing_barrel_tip, internal_error
+```
+
+`display_pose` is never serialized as identity `pose`. If candidate selection
+returns `None`, placement status is `no_first_hand_pose`; do not retain the baseline
+pose by accident.
+
+### Metrics
+
+Use Task 2's independent `barrel_tip.canonical_geometry()` and
+`barrel_tip.to_canonical()` on the raw SAM mask for GT and both predictions;
+do not use production `hdc_det.partpoints` geometry to define the yardstick.
+Record:
 
 ```python
-"""First real-footage benchmark for part-point placement.
-
-Grades the annotation-driven barrel point against bank-independent ground
-truth, split by the winning memory's pose provenance. The split is the point:
-render memories carry a mesh pose (`known`), real memories inherited theirs
-from a render match (`estimated`). If `estimated` frames are NOT worse, the
-pose-provenance diagnosis is wrong and must be rewritten.
-
-Reads frozen corpus masks only -- SAM2 on MPS is not run-to-run deterministic.
-
-Run:
-    uv run python tools/eval_partpoints_real.py \
-        --bank data/banks/t72_v1.npz --clip-id t72_range_a20s t72_range_b20s
-"""
-import argparse
-import json
-import os
-
-import numpy as np
-from PIL import Image
-
-from hdc_det.hdc import Bank
-from hdc_det import partpoints
-
-CORPUS = "footage/eval_corpus"
-OUT_DIR = "footage/runs/t72_keypoint_real"
-
-
-def provenance(bank, index):
-    meta = getattr(bank, "metadata", None)
-    if not isinstance(meta, dict) or "pose_confidence" not in meta or index is None:
-        return "unknown"
-    return str(meta["pose_confidence"][index])
-
-
-def tip_of(placed):
-    if not placed or placed.get("blocked") or not placed.get("points"):
-        return None
-    for point in placed["points"]:
-        if point["name"] == "barrel_tip":
-            return point["x"], point["y"]
-    return None
-
-
-def evaluate(bank, annotation, clip_ids, display_pose=False):
-    rows = []
-    for clip_id in clip_ids:
-        gt = json.load(open(f"data/annotations/gt/{clip_id}.barrel.json"))
-        for rec in gt["frames"]:
-            if not (rec["barrel_visible"] and rec["accepted"]):
-                continue
-            mask = np.asarray(
-                Image.open(os.path.join(CORPUS, rec["mask_path"]))) > 0
-            query = bank.query_with_index(mask)
-            if query is None:
-                continue
-            score, _verdict, pose, index = query
-            source = "top1"
-            if display_pose:
-                dpose, source = partpoints.display_pose(
-                    bank, mask, fallback_pose=pose)
-                if dpose is not None:
-                    pose = dpose
-            placed = partpoints.place_safe(mask, pose, annotation)
-            tip = tip_of(placed)
-            gx, gy = rec["tip"]
-            ys, xs = np.nonzero(mask)
-            rows.append({
-                "clip_id": clip_id, "frame": rec["frame"],
-                "score": round(float(score), 4),
-                "pose": [float(p) for p in pose],
-                "pose_confidence": provenance(bank, index),
-                "pose_source": source,
-                "blocked": bool(placed and placed.get("blocked")),
-                "gate": None if not placed else placed.get("gate"),
-                "error_px": None if tip is None else round(
-                    float(np.hypot(tip[0] - gx, tip[1] - gy)), 2),
-                "long_side": int(max(xs.max() - xs.min(), ys.max() - ys.min()) + 1),
-            })
-    return rows
-
-
-def summarise(rows, label):
-    graded = [r for r in rows if r["error_px"] is not None]
-    out = {"label": label, "frames": len(rows), "graded": len(graded),
-           "blocked_rate": round(np.mean([r["blocked"] for r in rows]), 3)
-           if rows else None}
-    if graded:
-        err = np.array([r["error_px"] for r in graded])
-        out.update(median_px=round(float(np.median(err)), 2),
-                   p90_px=round(float(np.percentile(err, 90)), 2),
-                   within_10px=round(float(np.mean(err <= 10)), 3))
-    return out
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bank", default="data/banks/t72_v1.npz")
-    ap.add_argument("--clip-id", nargs="+", required=True)
-    ap.add_argument("--display-pose", action="store_true",
-                    help="use partpoints.display_pose (Task 6) instead of top-1")
-    args = ap.parse_args()
-
-    bank = Bank.load(args.bank)
-    annotation = partpoints.load_annotation(
-        partpoints.annotation_path_for_bank(args.bank))
-    if annotation is None:
-        raise SystemExit(f"no annotation sidecar for {args.bank}")
-
-    rows = evaluate(bank, annotation, args.clip_id, display_pose=args.display_pose)
-    blocks = [summarise(rows, "all")]
-    for conf in ("known", "estimated"):
-        sel = [r for r in rows if r["pose_confidence"] == conf]
-        if sel:
-            blocks.append(summarise(sel, f"pose_confidence={conf}"))
-    if rows:
-        sides = np.array([r["long_side"] for r in rows])
-        cut = float(np.median(sides))
-        blocks.append(summarise([r for r in rows if r["long_side"] < cut],
-                                f"target < {cut:.0f}px"))
-        blocks.append(summarise([r for r in rows if r["long_side"] >= cut],
-                                f"target >= {cut:.0f}px"))
-
-    os.makedirs(OUT_DIR, exist_ok=True)
-    tag = "display_pose" if args.display_pose else "top1"
-    with open(os.path.join(OUT_DIR, f"report_{tag}.json"), "w") as fh:
-        json.dump({"bank": args.bank, "clips": args.clip_id,
-                   "mode": tag, "summary": blocks, "rows": rows}, fh, indent=1)
-
-    lines = [f"# Real-footage part-point placement ({tag})", "",
-             f"bank `{args.bank}`, clips {', '.join(args.clip_id)}", "",
-             "| slice | frames | graded | blocked | median px | p90 px | <=10px |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
-    for b in blocks:
-        lines.append(
-            f"| {b['label']} | {b['frames']} | {b['graded']} | "
-            f"{b['blocked_rate']} | {b.get('median_px', '-')} | "
-            f"{b.get('p90_px', '-')} | {b.get('within_10px', '-')} |")
-    lines += ["", "GT is bank-independent (mask thin structure) and OPTIMISTIC: "
-              "frames whose mask lost the barrel cannot be graded."]
-    with open(os.path.join(OUT_DIR, f"REPORT_{tag}.md"), "w") as fh:
-        fh.write("\n".join(lines) + "\n")
-    print("\n".join(lines))
-
-
-if __name__ == "__main__":
-    main()
+error_px = euclidean(prediction_xy, gt_xy)
+error_canonical = euclidean(
+    to_canonical(prediction_xy, geometry),
+    to_canonical(gt_xy, geometry),
+)
+error_normalized = error_px / target_long_side
 ```
 
-- [ ] **Step 2: Run the benchmark**
+For baseline and candidate, report overall and per-window. Here `eligible`
+means `display_eligible`, fixed by GT, geometry, and the existence of the
+unchanged identity query before either pose is placed:
+
+- eligible GT count;
+- drawn count and `coverage = drawn / eligible`;
+- failure counts by status;
+- median and p90 image-pixel error among drawn frames;
+- median and p90 canonical error among drawn frames;
+- median normalized error;
+- `success@10px = count(error_px <= 10) / eligible` as a secondary metric;
+- `success@3canon = count(error_canonical <= 3) / eligible` as the primary
+  scale-normalized metric; every non-drawn eligible row is a failure.
+
+Also report paired deltas on the fixed jointly-drawn cohort, the full-bank
+winner's provenance split as a diagnostic only, and cross-tabs by clip and
+target-size quartile. Do not interpret a raw known/estimated split as causal.
+
+Frames are temporally autocorrelated. Form consecutive two-second blocks within
+each clip and, on the jointly drawn rows, define per-frame improvement as
+`baseline_error_canonical - candidate_error_canonical`. Resample blocks with
+replacement separately per clip for 10,000 repetitions using seed 720819. For
+each replicate, take the median improvement in each clip and average the two
+clip medians with equal weight. The fifth percentile is the one-sided 95% lower
+confidence bound used below. This does not turn two windows from one session
+into independent-site evidence; state that limitation.
+
+### Preregistered decision gate
+
+Before inspecting results, encode these exact outcomes in the evaluator.
+
+Preconditions for a valid decision:
+
+- every lock/hash check passes;
+- at least 20 display-eligible reviewed tips per window;
+- at least 10 baseline drawn placements per window;
+- at least 10 jointly drawn placements per window;
+- at least 10 display-eligible estimated-top-1 frames overall and at least 3 in each
+  window;
+- no accepted/corrected frame uses unresolved refined-crop coordinates.
+- neither method produces `internal_error`.
+
+If a precondition fails, outcome is `inconclusive`.
+
+With valid evidence, outcome is `proceed` only if all are true:
+
+1. Candidate coverage is not lower by even one frame overall or in either
+   window.
+2. On jointly drawn frames, candidate median canonical error is lower in each
+   window and at least 1.0 canonical pixel lower overall.
+3. Candidate `success@3canon` over all eligible frames improves by at least
+   0.05 overall and does not decrease in either window.
+4. The temporal-block bootstrap one-sided 95% lower bound for paired
+   canonical-error improvement is greater than zero.
+5. Candidate overall jointly-drawn canonical p90 does not worsen; in either
+   individual window it may worsen by at most 0.5 canonical pixel.
+
+If evidence is valid but any criterion fails, outcome is `do_not_proceed`.
+Only `proceed` authorizes Tasks 5 and 6. Never weaken the gate after reading the
+result; a changed candidate or threshold requires a new locked campaign.
+
+### Tests and command
+
+- [ ] Test lock failure before bank load, clip-native-index joins, runtime area
+      gates, refinement hard-stop, identity/display separation, deterministic
+      first-hand-row argmax, candidate-None behavior, every status, canonical
+      metric math, abstention denominators, per-window minima, block-bootstrap
+      determinism, and all three outcomes.
+- [ ] Run:
 
 ```bash
+uv run python -m pytest tests/test_eval_partpoints_real.py -q
 uv run python tools/eval_partpoints_real.py \
-  --bank data/banks/t72_v1.npz --clip-id t72_range_a20s t72_range_b20s
+  --config data/evaluation/t72_keypoint_real_v1/config.json \
+  --inputs-lock data/annotations/gt/t72_keypoint_real_v1/inputs.lock.json \
+  --output footage/runs/t72_keypoint_real_v1
 ```
 
-- [ ] **Step 3: Read the provenance split — this is the decision gate**
+The tool always writes all three offline artifacts for `proceed`,
+`do_not_proceed`, or `inconclusive`.
 
-Compare the `pose_confidence=known` and `pose_confidence=estimated` rows.
-
-- **`estimated` materially worse than `known`** (higher median / lower `<=10px`) → the diagnosis holds. Proceed to Task 6.
-- **`estimated` no worse than `known`** → the diagnosis is wrong. **Do not build Task 6.** Stop, write the finding into `footage/runs/t72_keypoint_real/REPORT_top1.md`, and report back — the real cause is something else and needs a new investigation.
-- **Too few `known` rows to compare** (fewer than 8) → the split is not decidable on this footage. Say so explicitly rather than proceeding on a hunch.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add tools/eval_partpoints_real.py
-git commit -m "feat: real-footage part-point placement benchmark, split by pose provenance"
-```
+**Task 4 exit:** a paired, coverage-safe, scale-normalized offline decision.
+If it is not `proceed`, skip Tasks 5 and 6 and execute Task 7's negative-result
+path.
 
 ---
 
-### Task 5: `display_pose` — render-restricted display pose
+## Task 5: Implement the qualified display-pose selector, not yet wired
 
-**Only build this task if Task 4 Step 3 confirmed the provenance split.**
+**Production conditional:** run only when Task 4 outcome is `proceed`.
+**Demo:** execute through D1 without making an accuracy or release claim.
 
-**Files:**
+### Files
+
 - Modify: `src/hdc_det/partpoints.py`
-- Test: `tests/test_partpoints.py` (append a new class; do not edit existing tests)
+- Create: `tests/test_partpoints_display_pose.py`
 
-**Interfaces:**
-- Consumes: `Bank.score_vector(mask) -> np.ndarray`, `Bank.poses`, `Bank.metadata["pose_confidence"]`.
-- Produces: `display_pose(bank, mask, fallback_pose=None) -> (pose_tuple_or_None, source)` with `source` in `{"render_query", "top1_fallback", "none"}`; and module constant `STRICT_POSE` from `HDC_PART_STRICT_POSE`.
+### Runtime API
 
-- [ ] **Step 1: Write the failing test**
-
-Append to `tests/test_partpoints.py`:
+Add a display-only selector with an explicit result object:
 
 ```python
-class FakeMixedBank:
-    """2 render rows (known pose) + 2 real rows (estimated pose)."""
+def select_display_pose(bank, mask, identity_pose, identity_index, annotation,
+                        identity_score=None, strict=None) -> dict:
+    """Return pose/provenance for annotation display; never a verdict."""
 
-    poses = np.array([[0.0, 0.0, 0.0], [30.0, 0.0, 0.0],
-                      [60.0, 0.0, 0.0], [90.0, 0.0, 0.0]])
-    metadata = {"pose_confidence": ["known", "known", "estimated", "estimated"]}
+def place_explanation(mask, selection, annotation,
+                      point_names=("barrel_tip",), gate=None) -> dict:
+    """Return a status-preserving display record; never a verdict."""
 
-    def score_vector(self, mask):
-        # the real row wins outright; the best render row is index 1
-        return np.array([0.10, 0.40, 0.99, 0.20])
-
-
-class FakeRealOnlyBank:
-    poses = np.array([[10.0, 0.0, 0.0]])
-    metadata = {"pose_confidence": ["estimated"]}
-
-    def score_vector(self, mask):
-        return np.array([0.9])
-
-
-class TestDisplayPose:
-    def test_prefers_the_best_known_pose_row(self):
-        pose, source = partpoints.display_pose(FakeMixedBank(), bar_mask())
-        assert source == "render_query"
-        assert tuple(pose) == (30.0, 0.0, 0.0)      # NOT the winning real row
-
-    def test_falls_back_when_no_known_rows_exist(self):
-        pose, source = partpoints.display_pose(
-            FakeRealOnlyBank(), bar_mask(), fallback_pose=(7.0, 0.0, 0.0))
-        assert source == "top1_fallback"
-        assert tuple(pose) == (7.0, 0.0, 0.0)
-
-    def test_bank_without_metadata_falls_back(self):
-        class Bare:
-            pass
-        pose, source = partpoints.display_pose(
-            Bare(), bar_mask(), fallback_pose=(1.0, 2.0, 3.0))
-        assert source == "top1_fallback"
-        assert tuple(pose) == (1.0, 2.0, 3.0)
-
-    def test_empty_mask_places_nothing(self):
-        pose, source = partpoints.display_pose(
-            FakeMixedBank(), np.zeros((8, 8), bool), fallback_pose=(1.0, 2.0, 3.0))
-        assert pose is None and source == "none"
-
-    def test_strict_mode_refuses_a_fallback(self, monkeypatch):
-        monkeypatch.setattr(partpoints, "STRICT_POSE", True)
-        pose, source = partpoints.display_pose(
-            FakeRealOnlyBank(), bar_mask(), fallback_pose=(7.0, 0.0, 0.0))
-        assert pose is None and source == "none"
-
-    def test_never_raises_on_a_broken_bank(self):
-        class Exploding:
-            metadata = {"pose_confidence": ["known"]}
-            poses = np.array([[0.0, 0.0, 0.0]])
-
-            def score_vector(self, mask):
-                raise RuntimeError("boom")
-
-        pose, source = partpoints.display_pose(
-            Exploding(), bar_mask(), fallback_pose=(4.0, 0.0, 0.0))
-        assert source == "top1_fallback" and tuple(pose) == (4.0, 0.0, 0.0)
+def place_explanation_safe(mask, selection, annotation,
+                           point_names=("barrel_tip",), gate=None) -> dict:
+    """Failure-contained wrapper whose unexpected status is internal_error."""
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+The returned dictionary contains:
 
-Run: `uv run python -m pytest tests/test_partpoints.py::TestDisplayPose -v`
-Expected: FAIL with `AttributeError: module 'hdc_det.partpoints' has no attribute 'display_pose'`
-
-- [ ] **Step 3: Write the implementation**
-
-In `src/hdc_det/partpoints.py`, change the hdc import line to:
-
-```python
-from hdc_det.hdc import CANON, normalize_mask
+```text
+pose|null, source, pose_confidence, memory_index|null,
+score|null, margin|null, alias_count|null
 ```
 
-Add next to the `GATE` constant:
+Allowed sources are:
 
-```python
-# Refuse to draw at all unless the pose is first-hand (mesh-derived). Off by
-# default: it is correct but collapses coverage to the frames where a render
-# memory wins, which is a minority of real footage.
-STRICT_POSE = str(os.environ.get("HDC_PART_STRICT_POSE", "0")).strip().lower() \
-    in ("1", "true", "on", "yes")
+- `identity_first_hand`: indexed identity row satisfies the locked first-hand
+  predicate; reuse it without
+  a second score pass. Return the supplied identity score and a null margin.
+- `best_first_hand`: identity row is estimated/unknown; deterministic argmax
+  over rows satisfying the locked predicate on the same mask.
+- `identity_fallback`: no auditable known-row metadata exists and permissive
+  compatibility mode reuses the identity pose.
+- `none`: strict mode refuses a fallback or no usable pose exists.
 
-_POSE_ROWS = {}
-```
+`HDC_PART_STRICT_POSE` controls only the last fallback. It does **not** mean
+the unrestricted top-1 row must itself be known, and it does not collapse a
+mixed bank to the fraction of render top-1 wins. Default remains permissive so
+legacy metadata-free banks and the unchanged isolation fixture keep their
+current display behavior. The shipped T-72 mixed bank has qualifying
+first-hand rows, so its estimated identity winners use `best_first_hand` in
+either mode.
 
-Add at the end of the module:
+Cache the qualifying first-hand index array with `weakref.WeakKeyDictionary`
+(or on the bank instance), keyed within each bank by the annotation's locked
+mesh/render-manifest identity; never cache by `id(bank)` or ignore the
+sidecar's pose-key set. The cache must neither leak Bank instances nor return
+stale rows after object collection. Candidate ties choose the lowest bank
+index. Selection reads no verdict threshold and returns data only. Task 5
+independently implements the exact locked predicate already
+implemented by Task 4's offline reference, then proves equality on fixtures
+and the locked corpus; it does not import candidate-selection code from the
+offline tool. Neither implementation may substitute
+`pose_confidence == "known"` alone or consult the known-bad `class_id` /
+`variant` fields.
 
-```python
-def known_pose_rows(bank):
-    """Row indices whose pose is first-hand, or None. Cached per bank object.
+`place_explanation()` owns the reason mapping that current `place_safe()`
+cannot express: selection with no pose becomes `no_first_hand_pose`; absent
+sidecar pose key becomes `missing_pose_key`; ambiguity becomes
+`orientation_ambiguous`; and a valid pose row without visible `barrel_tip`
+becomes `missing_barrel_tip`. `placed` requires one finite in-frame
+`barrel_tip`. The safe wrapper catches unexpected exceptions and returns
+`internal_error` with no points. The pipeline-owned precondition
+`refined_coordinates_unsupported` is created in Task 6 before placement is
+called. Existing `place()` / `place_safe()` remain
+compatible for callers and tests; the qualified runtime path uses the new
+status-preserving API with `point_names=("barrel_tip",)`.
 
-    Render memories are baked from a mesh at a commanded pose
-    (`pose_confidence == "known"`). Real memories inherited their pose from
-    whichever render they best matched (`"estimated"`), so placing annotation
-    through one compounds a guess with a guess.
-    """
-    key = id(bank)
-    if key in _POSE_ROWS:
-        return _POSE_ROWS[key]
-    rows = None
-    meta = getattr(bank, "metadata", None)
-    if isinstance(meta, dict) and "pose_confidence" in meta:
-        conf = np.asarray([str(v) for v in meta["pose_confidence"]])
-        found = np.nonzero(conf == "known")[0]
-        if found.size:
-            rows = found
-    _POSE_ROWS[key] = rows
-    return rows
+### Required tests
 
-
-def display_pose(bank, mask, fallback_pose=None):
-    """(pose, source) for DRAWING points. Never raises, never affects a verdict.
-
-    The verdict keeps using the bank-wide top-1. This runs a second,
-    render-restricted argmax so a dot is drawn from a mesh pose rather than an
-    inherited one. `source` is recorded so an operator can see which it was.
-    """
-    try:
-        if normalize_mask(mask) is None:
-            return None, "none"
-        rows = known_pose_rows(bank)
-        if rows is not None:
-            scores = np.asarray(bank.score_vector(mask), dtype=float).ravel()
-            if scores.size > int(rows.max()):
-                best = int(rows[int(np.argmax(scores[rows]))])
-                return tuple(float(v) for v in bank.poses[best]), "render_query"
-    except Exception:                                    # pragma: no cover
-        pass
-    if fallback_pose is None or STRICT_POSE:
-        return None, "none"
-    return tuple(float(v) for v in fallback_pose), "top1_fallback"
-```
-
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `uv run python -m pytest tests/test_partpoints.py -v`
-Expected: PASS, all existing tests plus 6 new ones
-
-- [ ] **Step 5: Commit**
+- [ ] First-hand identity row is reused without calling `score_vector()` again.
+- [ ] Estimated real top-1 in a mixed bank selects the highest-scoring
+      qualifying first-hand render row and matches Task 4's offline reference
+      fixture exactly.
+- [ ] Strict and permissive behavior differ only when no usable known metadata
+      exists.
+- [ ] A mixed bank with qualifying first-hand rows never falls through to an
+      estimated pose in strict mode.
+- [ ] `None` remains `None`; no baseline pose is accidentally retained.
+- [ ] Score/margin/index/provenance are diagnostic and deterministic.
+- [ ] Weak cache entries disappear after their bank is collected.
+- [ ] Every placement failure maps to one explicit status, and qualified
+      output never includes `barrel_mid` or `barrel_base`.
+- [ ] A metadata-qualified row whose exact pose key is absent from the supplied
+      annotation is excluded before argmax.
+- [ ] Existing `tests/test_partpoints.py` stays green.
 
 ```bash
-git add src/hdc_det/partpoints.py tests/test_partpoints.py
-git commit -m "feat: render-restricted display pose for the part-point overlay"
+uv run python -m pytest tests/test_partpoints.py \
+  tests/test_partpoints_display_pose.py -q
 ```
+
+**Task 5 exit:** the unwired helper reproduces the preregistered candidate and
+has safe cache/fallback semantics.
 
 ---
 
-### Task 6: Wire `display_pose` into the runtime and re-measure
+## Task 6: Wire honest runtime interpretability after the verdict is fixed
 
-**Only build this task if Task 4 Step 3 confirmed the provenance split.**
+**Production conditional:** run only after Task 5 passes under Task 4's gate.
+**Demo:** execute through D2 after D1's focused tests pass.
 
-**Files:**
-- Modify: `src/hdc_det/pipeline.py:261-269`
-- Test: `tests/test_partpoints_isolation.py` (run unchanged — do NOT edit)
+### Files
 
-**Interfaces:**
-- Consumes: `partpoints.display_pose` from Task 5.
-- Produces: `rec["part_points"]["pose_source"]` (str) and `rec["part_points"]["display_pose"]` (list[float] or None) on every placed record.
+- Modify: `src/hdc_det/pipeline.py`
+- Modify as needed: `src/hdc_det/trackio.py`
+- Modify: `console/Drone Detection Console.dc.html`
+- Create: `tests/test_pipeline_partpoints_display_pose.py`
+- Modify: `tests/test_console_streaming_ui.py`
+- Do **not** modify: `tests/test_partpoints_isolation.py`
 
-- [ ] **Step 1: Modify the call site**
+### Pipeline order and data contract
 
-In `src/hdc_det/pipeline.py`, change the import on line 27 to:
+In `record_from_output`, retain this order:
 
-```python
-from hdc_det.partpoints import display_pose, place_safe as place_part_points
+1. produce the SAM mask and apply area gates;
+2. choose the exact match mask and query HDC;
+3. fix `score`, `verdict`, identity `pose`, `memory_index`, match polygon,
+   match source, and temporal inputs;
+4. retain the unchanged per-frame verdict as evidence context; a `REJECT`
+   remains eligible for a clearly labeled low-evidence shape explanation, but
+   downgrade its serialized point to `identified: false`, name it
+   `barrel_like_tip`, assign it to `SHAPE`, label it `BARREL-LIKE TIP`, and add
+   `evidence: "low"` to `part_points`;
+5. if the match mask is refined crop space, emit
+   `refined_coordinates_unsupported` with no points;
+6. only then select a display pose and call the status-preserving placement
+   wrapper for `barrel_tip`;
+7. never read `part_points` back into any decision path.
+
+Keep `rec["pose"]` as the unrestricted identity pose. Store the display pose
+only inside `rec["part_points"]`. For a non-refined T-72 match, emit:
+
+```json
+{
+  "status": "placed",
+  "identity_pose": [285.0, 75.0, 240.0],
+  "display_pose": [300.0, 75.0, 240.0],
+  "pose_source": "best_first_hand",
+  "pose_confidence": "known",
+  "display_memory_index": 123,
+  "display_score": 0.81,
+  "display_margin": 0.02,
+  "alias_count": 1,
+  "gate": 0.53,
+  "threshold": 0.60,
+  "blocked": false,
+  "pose_key": "y300_p+075_r240.png",
+  "points": [
+    {"name": "barrel_tip", "part": "BARREL", "x": 811.2, "y": 402.7,
+     "label": "BARREL TIP", "identified": true}
+  ]
+}
 ```
 
-Replace lines 261-269 with:
+`status` is one of `placed`, `orientation_ambiguous`,
+`no_first_hand_pose`, `missing_pose_key`,
+`missing_barrel_tip`, `annotation_missing`,
+`refined_coordinates_unsupported`, or `internal_error`.
+Keep an empty `points` array and reason record when an explanation was
+requested but withheld; this makes abstention visible to the operator. If part
+points are disabled or no sidecar is loaded, the additive field may remain
+absent for compatibility.
 
-```python
-                # Display-only explainer, computed after the verdict is fixed:
-                # where the winning memory places the airframe's features on
-                # this silhouette. Never read back into any decision.
-                #
-                # The pose used for DRAWING is resolved separately from the
-                # pose that identified the target: real memories carry an
-                # inherited (`estimated`) pose, so placing annotation through
-                # one compounds a guess. rec["pose"] above is untouched.
-                if part_annotation is not None:
-                    draw_pose, pose_source = display_pose(
-                        bank, match_mask, fallback_pose=pose
-                    )
-                    placed = place_part_points(
-                        match_mask, draw_pose, part_annotation
-                    )
-                    if placed is not None:
-                        placed["pose_source"] = pose_source
-                        placed["display_pose"] = (
-                            None if draw_pose is None
-                            else [round(float(p), 1) for p in draw_pose]
-                        )
-                        rec["part_points"] = placed
+When `refined is True`, do not call frame-coordinate placement on the upscaled
+crop mask. Emit `refined_coordinates_unsupported` with no points. A later task
+may add an explicit refinement origin/scale inverse; this plan does not guess.
+
+For `REJECT`, a placed point is a `LOW-EVIDENCE SHAPE EXPLANATION`, not a new
+identity assertion. The console's existing temporal state remains authoritative
+about whether the SAM track is confirmed or not. This boundary is serialized,
+not UI-only: set `part_points.evidence` to `"low"`, every point's `identified`
+to `false`, its name to `barrel_like_tip`, its part to `SHAPE`, and its label
+to `BARREL-LIKE TIP`. Non-REJECT placed points retain the qualified
+`barrel_tip` / `BARREL TIP` / `identified: true` annotation.
+
+`trackio.serialize_frame()` and the server's existing forward-safe
+`part_points` projection must preserve the additive structure without exposing
+it as a decision input.
+
+### Operator-facing behavior
+
+The console continues drawing dots only when the SAM-mask layer is enabled.
+Add a compact provenance label:
+
+- `FIRST-HAND POSE` for `identity_first_hand` or `best_first_hand`;
+- `FALLBACK POSE` for compatibility fallback;
+- `LOW-EVIDENCE SHAPE EXPLANATION` when the current per-frame verdict is
+  `REJECT`;
+- an explicit withheld reason for orientation ambiguity, unavailable
+  first-hand pose, missing annotation, or refined coordinate space.
+
+The normal HDC orientation card continues showing identity `pose`; do not
+silently replace it with display pose. The point overlay/card may show the
+separate display pose and source. No UI action or display metric writes back
+to the run, verdict, or temporal decision.
+
+### Required tests
+
+- [ ] Add a mixed-bank integration fixture where an estimated real row wins
+      identity and a different known render row wins display. Assert identity
+      score, verdict, pose, and memory index remain the unrestricted values;
+      only `part_points.display_pose` differs.
+- [ ] Add a refined-mask fixture and assert no full-frame point is serialized,
+      with status `refined_coordinates_unsupported`.
+- [ ] Test identity-first-hand reuse, candidate-None abstention, missing pose key,
+      invisible barrel tip, and ambiguity block serialization.
+- [ ] Test that `REJECT` may retain a point, leaves temporal/identity fields
+      untouched, serializes `evidence: "low"`, `identified: false`,
+      `barrel_like_tip`, `SHAPE`, and `BARREL-LIKE TIP`, and is labeled
+      low-evidence in the console.
+- [ ] Test console provenance/withheld labels and that existing HDC orientation
+      still uses segment identity `pose`.
+- [ ] Run the unchanged isolation test and prove its overlay engages.
+- [ ] Run focused and full suites:
+
+```bash
+uv run python -m pytest \
+  tests/test_partpoints.py \
+  tests/test_partpoints_display_pose.py \
+  tests/test_pipeline_partpoints_display_pose.py \
+  tests/test_partpoints_isolation.py \
+  tests/test_console_streaming_ui.py -q
+uv run python -m pytest
+uv run python scripts/pack_runtime.py
 ```
 
-- [ ] **Step 2: Run the isolation test unchanged**
+### Runtime cost gate
 
-Run: `uv run python -m pytest tests/test_partpoints_isolation.py -v`
-Expected: PASS, 4 tests. `FakeBank` has no `metadata`, so `display_pose` falls back to the top-1 pose and points are still placed — `test_the_overlay_actually_engaged` must still pass.
+On the locked accepted masks, report selector latency separately for
+`identity_first_hand` reuse and `best_first_hand` rescoring. On the founder-live
+target machine, the added selector's p95 must be no more than 25 ms per
+eligible frame. If it exceeds that, do not ship this synchronous wiring;
+report the result and design a separately reviewed cache/shared-score
+optimization that still preserves identity isolation.
 
-If it fails, the fallback path is wrong. Fix `display_pose`, not the test.
+**Task 6 exit:** runtime emits provenance-aware, honest barrel explanations;
+identity output is bit-identical; refined coordinates are suppressed; focused
+tests, full suite, packer, and latency gate pass.
 
-- [ ] **Step 3: Run the whole suite**
+---
 
-Run: `uv run python -m pytest`
-Expected: PASS, no regressions.
+## Task 7: Verify implementation parity and publish the truthful outcome
 
-- [ ] **Step 4: Re-measure and compare**
+### Files
+
+- Produce: `footage/runs/t72_keypoint_real_v1/runtime_parity.json`
+- Produce: `footage/runs/t72_keypoint_real_v1/report.json`
+- Produce: `footage/runs/t72_keypoint_real_v1/REPORT.md`
+- Modify on successful runtime promotion only: `AGENTS.md`, `CLAUDE.md`, and
+  the relevant runtime-env documentation
+
+### Proceed path
+
+- [ ] Re-run the locked evaluator in runtime-helper parity mode without
+      re-propagating SAM:
 
 ```bash
 uv run python tools/eval_partpoints_real.py \
-  --bank data/banks/t72_v1.npz --clip-id t72_range_a20s t72_range_b20s \
-  --display-pose
+  --config data/evaluation/t72_keypoint_real_v1/config.json \
+  --inputs-lock data/annotations/gt/t72_keypoint_real_v1/inputs.lock.json \
+  --output footage/runs/t72_keypoint_real_v1 \
+  --runtime-parity
 ```
 
-Compare `footage/runs/t72_keypoint_real/REPORT_top1.md` against `REPORT_display_pose.md`. The change is justified only if median error falls and `<=10px` rises. **If it does not improve, revert Task 6 and report that** — a render-restricted pose is still a silhouette-derived estimate, and it is legitimate for it not to help.
+- [ ] Require exact per-frame equality between the offline candidate and
+      production helper for display index/source/status and the values that
+      cross the runtime serialization boundary: score rounded to four decimals,
+      pose rounded to one decimal, gate rounded to four decimals, and point
+      coordinates rounded to one decimal. Raw pre-serialization floats are
+      compared with `abs <= 1e-7`, not byte equality across BLAS kernels.
+- [ ] Require the serialized identity score, verdict, pose, and memory index to
+      match the offline baseline under the same rounding contract.
+- [ ] Require all Task 4 release metrics still pass, the full suite remains
+      green, and the latency gate passes.
+- [ ] Run one console smoke test on each locked window. Confirm dots follow the
+      mask toggle, identity and display pose are labeled separately, and
+      withheld reasons are visible.
 
-- [ ] **Step 5: Write the campaign report**
+Any mismatch produces final outcome `implementation_mismatch`; do not retain
+the runtime wiring or document the feature as shipped.
 
-Create `footage/runs/t72_keypoint_real/REPORT.md` summarising: the two clips and why they matter (second independent T-72 site), the GT method and its stated optimistic bias, the before/after table, the provenance split, and an explicit statement of what is NOT established (two sites, one tank, GT blind to mask-failure frames).
+Tasks 5 and 6 remain unmerged work in the isolated feature worktree until this
+gate returns final `proceed`. A negative outcome simply leaves that worktree
+unpromoted; do not reset, clean, or overwrite the owner's source tree.
 
-- [ ] **Step 6: Commit**
+### Negative-result path
 
-```bash
-git add src/hdc_det/pipeline.py footage/runs/t72_keypoint_real/
-git commit -m "feat: draw part points from a first-hand pose; real-footage benchmark"
-```
+If Task 4 is `do_not_proceed` or `inconclusive`, or Tasks 5/6 fail, skip or
+remove the unqualified runtime wiring. Preserve the benchmark artifacts and
+write the negative outcome. Do not claim best-known display pose is live.
+
+### Final report contract
+
+Always write `report.json` and `REPORT.md` with:
+
+- outcome: `proceed`, `do_not_proceed`, `inconclusive`, or
+  `implementation_mismatch`;
+- all input/lock/tool/Git hashes;
+- the complete per-window frame funnel;
+- baseline and candidate coverage, failures, image/canonical/normalized error,
+  paired deltas, bootstrap bound, tail behavior, and latency;
+- diagnostic provenance/size splits;
+- exact decision-gate checks with pass/fail values;
+- single-session and visible-2D-muzzle limitations;
+- whether runtime code and docs were retained.
+
+Never hard-code an expected percentage or copy a stale number into docs.
+Derive every figure from `offline_report.json`/`runtime_parity.json`.
+
+Only a final `proceed` may update both `AGENTS.md` and `CLAUDE.md` with the new
+display-pose invariant and document `HDC_PART_STRICT_POSE`. The invariant must
+say explicitly that identity `pose` remains unrestricted, display pose is
+separate and first-hand when available, refined masks withhold points, and no
+point field can affect a verdict. Negative outcomes update only the campaign
+report unless a general caution discovered by the benchmark belongs in the
+authoritative docs.
+
+**Task 7 exit:** locked artifacts and one truthful final outcome. A successful
+outcome provides runtime T-72 barrel interpretability with visible provenance
+and unchanged detection decisions; every other outcome leaves runtime
+behavior unclaimed.
 
 ---
 
-### Task 7: Record the outcome in CLAUDE.md
+## Final definition of done
 
-**Files:**
-- Modify: `CLAUDE.md` (the feature-point overlay invariant)
+The work is complete only when all applicable statements are true:
 
-- [ ] **Step 1: Update the invariant**
-
-In the `Feature-point overlay` bullet under **Design Invariants**, append:
-
-```markdown
-  Placement pose is resolved SEPARATELY from the identification match
-  (`partpoints.display_pose`, 2026-08-19): the verdict uses the bank-wide
-  top-1, but points are drawn from the best `pose_confidence == "known"`
-  (render) row, because real memories carry an inherited pose and win 88% of
-  real frames. `pose_source` is recorded per record; `HDC_PART_STRICT_POSE=1`
-  refuses to draw on a fallback pose. Real-footage accuracy is measured in
-  `footage/runs/t72_keypoint_real/` against bank-independent ground truth --
-  the 0.83 px figure is render-to-render and does NOT hold on real masks.
-```
-
-- [ ] **Step 2: Commit**
-
-```bash
-git add CLAUDE.md
-git commit -m "docs: record display-pose separation and the real-footage placement benchmark"
-```
-
----
-
-## Self-Review
-
-**Spec coverage:** Component 1 (staging) → Task 1. Component 2 (GT tool) → Tasks 2-3. Component 3 (benchmark) → Task 4. Component 4 (render-restricted display pose) → Tasks 5-6. Testing section → Tasks 2, 5, 6. Risks: optimistic GT recorded in `BIAS_NOTE` (Task 3) and both reports; frozen masks enforced by reading the corpus (Tasks 3-4); native-index joins used in Task 1 Step 6; thin evidence base stated in Task 6 Step 5. The spec's "future work: geometry places, bank labels" is deliberately not built, and the circularity that blocks it is recorded in `BIAS_NOTE`.
-
-**Placeholder scan:** `$START_A`, `$START_B`, `$A_X1…` and the `--reject` indices are values a human reads off footage in the step that produces them, not deferred work. Every code block is complete.
-
-**Type consistency:** `barrel_tip(mask, radius, min_area) -> (x, y) | None` is used identically in Tasks 2-3. `display_pose(bank, mask, fallback_pose) -> (pose, source)` matches across Tasks 4, 5, 6. GT JSON keys (`barrel_visible`, `accepted`, `tip`, `frame`, `mask_path`) match between the writer (Task 3) and the reader (Task 4). `partpoints.place_safe` keeps its existing `(mask, pose, annotation, parts, gate)` signature throughout.
+- The prerequisite baseline is clean, tracked, and test-green.
+- The T-72 corpus is dedicated, immutable, complete, and hash-verified; the
+  shared Shahed corpus is untouched.
+- Every GT frame was blindly reviewed by native index; no pending or silently
+  omitted frame remains.
+- The offline result used paired fixed-frame metrics, canonical error,
+  coverage-safe denominators, per-window minima, temporal-block uncertainty,
+  and the preregistered gate.
+- Runtime integration occurred only after `proceed`.
+- Identity fields and temporal decisions are bit-identical with and without
+  interpretability; `tests/test_partpoints_isolation.py` passed unchanged.
+- Refined crop-space masks never emit fake full-frame points.
+- The operator can see the barrel overlay's display-pose provenance or the
+  reason it was withheld while the HDC identity pose remains separately
+  visible.
+- `REPORT.md` states the actual outcome and limitations, and successful
+  runtime behavior is documented consistently in both authoritative agent
+  docs.

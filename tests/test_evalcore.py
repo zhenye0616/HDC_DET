@@ -1,4 +1,4 @@
-from evalcore import bbox_iou, assign_segment, score_segments, MIN_AREA
+from hdc_det.evalcore import bbox_iou, assign_segment, score_segments, MIN_AREA
 
 
 def test_bbox_iou_basic():

@@ -1,62 +1,59 @@
 import numpy as np
 
-from trackio import _mask_polygon, serialize_frame
-
-
-class T:
-    id = 7
-    state = "confirmed"
-    bbox = (1, 2, 3, 4)
-    evidence = 3
-    hits = 5
-    score_best = 0.81234
-    verdict_best = "MATCH_STRICT"
-    pose_best = (180, -75, 0)
+from hdc_det.mask_geometry import mask_polygon
+from hdc_det.trackio import serialize_frame
 
 
 def test_mask_polygon_returns_boundary_points():
     mask = np.zeros((10, 12), dtype=bool)
     mask[2:8, 3:9] = True
-    poly = _mask_polygon(mask)
+    poly = mask_polygon(mask)
     assert poly
     assert all(len(p) == 2 for p in poly)
 
 
-def test_serialize_frame_canonical_shape_omits_explain_and_mask():
-    seg = {
+def test_serialize_frame_matched_record_yields_one_segment():
+    record = {
+        "index": 4,
         "bbox": [2, 3, 4, 5],
         "area": 20,
         "score": 0.7,
         "verdict": "MATCH_LOOSE",
         "pose": [0, -90, 30],
         "polygon": [[2, 3], [6, 3]],
+        "match_polygon": [[0, 0], [4, 0], [2, 5]],
+        "match_source": "otsu_refined",
     }
-    row = serialize_frame(4, [(1, 1, 2, 2)], [seg], [T()], {7: [[2, 4]]})
+    row = serialize_frame(record)
     assert row == {
         "index": 4,
-        "motion": [[1, 1, 2, 2]],
-        "segments": [seg],
-        "tracks": [{
-            "id": 7,
-            "state": "confirmed",
-            "bbox": [1, 2, 3, 4],
-            "evidence": 3,
-            "hits": 5,
-            "score_best": 0.8123,
-            "verdict_best": "MATCH_STRICT",
-            "pose": [180.0, -75.0, 0.0],
-            "pos_fresh": True,
-            "path": [[2, 4]],
+        "segments": [{
+            "bbox": [2, 3, 4, 5],
+            "score": 0.7,
+            "verdict": "MATCH_LOOSE",
+            "pose": [0, -90, 30],
+            "polygon": [[2, 3], [6, 3]],
+            "match_polygon": [[0, 0], [4, 0], [2, 5]],
+            "match_source": "otsu_refined",
         }],
-        "confirmed": 1,
     }
     assert "explain" not in row["segments"][0]
     assert "mask" not in row["segments"][0]
 
 
-def test_serialize_frame_carries_stale_position_flag():
-    class Stale(T):
-        pos_fresh = False
+def test_serialize_frame_no_mask_record_yields_empty_segments():
+    row = serialize_frame({"index": 7, "bbox": None, "area": 0})
+    assert row == {"index": 7, "segments": []}
 
-    row = serialize_frame(0, [], [], [Stale()], {})
-    assert row["tracks"][0]["pos_fresh"] is False
+
+def test_serialize_frame_includes_optional_memory_index():
+    row = serialize_frame({
+        "index": 4,
+        "bbox": [2, 3, 4, 5],
+        "score": 0.7,
+        "verdict": "MATCH_LOOSE",
+        "pose": [0, -90, 30],
+        "memory_index": np.int64(17),
+    })
+
+    assert row["segments"][0]["memory_index"] == 17

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 
 echo "============================================"
-echo " HDC-Det drone detection demo"
+echo " HDC-Det drone + tank detection demo"
 echo "============================================"
 
 if ! command -v uv >/dev/null 2>&1; then
@@ -17,7 +17,8 @@ echo "Installing dependencies (first run downloads several GB - later runs are i
 uv sync --frozen
 
 echo "Starting the detection server..."
-uv run python server.py &
+export HDC_PART_POINTS=1
+uv run python -m hdc_det.server &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
 

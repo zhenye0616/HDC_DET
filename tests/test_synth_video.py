@@ -1,5 +1,5 @@
 import numpy as np
-from synth_video import trajectory, object_schedule
+from hdc_det.synth_video import trajectory, object_schedule
 
 def test_trajectory_constant_velocity():
     c = trajectory((100.0, 50.0), (10.0, -5.0), 3)

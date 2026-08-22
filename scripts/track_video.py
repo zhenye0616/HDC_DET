@@ -1,157 +1,191 @@
-"""Motion-guided SAM2 temporal-path e2e over synthetic, image, or video sources.
+"""Leaned drone-tracking CLI: SAM2 video predictor + HDC bank, one seed box.
 
-Motion ROIs become SAM2 box/point prompts; only those localized silhouettes
-reach the HDC bank.
+Sample a clip, seed the SAM2 video predictor with a single box on one frame,
+propagate it through the clip on SAM2's own memory, and label every propagated
+mask with the HDC bank. The seed box is manual (--seed-box) or, when omitted,
+auto-proposed by the camera-motion-compensated seeder (hdc_det/seedbox.py).
+Detection stays two-stage: SAM2 segments, the bank identifies.
+
+    uv run python scripts/track_video.py --video footage/clips/real/mi8.mp4 \
+        --seed-box 365 250 450 300 --fps 6 --max-long-side 1024 \
+        --out-dir track_video_out
+    uv run python scripts/track_video.py --video clip.mp4 --out-dir out  # auto
+
+Output: <out-dir>/run.json ({header, decision, frames}), per-frame overlays in
+<out-dir>/frames/*.png, and <out-dir>/out.mp4.
 """
 import argparse
 import json
-import math
 import os
-import shutil
-import subprocess
 
-from hdc import Bank
-from annotate import render_frame
-from framesource import frames_from_dir, frames_from_video, video_info
-from motion import DEFAULT_ROI_EXPAND, SAM2_QUALITY_MOTION_KWARGS, MotionROITracker
-from pipeline import process_sequence
-from point_match import PointMatcher
-from runtime_device import pick_device
-from sam2_guided import build_motion_guided_sam2
-from trackio import serialize_frame
+import cv2
 
-
-def _source_count(args):
-    return sum(bool(x) for x in (args.scenario, args.frames_dir, args.video))
-
-
-def _write_mp4(frames_dir, out_path, fps):
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        print("ffmpeg not found; skipping out.mp4")
-        return False
-    cmd = [
-        ffmpeg, "-y", "-framerate", str(fps), "-i",
-        os.path.join(frames_dir, "%04d.png"), "-c:v", "libx264",
-        "-pix_fmt", "yuv420p", out_path,
-    ]
-    try:
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.CalledProcessError) as e:
-        print(f"ffmpeg failed; skipping out.mp4: {e}")
-        return False
-    print(f"mp4 -> {out_path}")
-    return True
+from hdc_det import paths
+from hdc_det.hdc import Bank, LOOSE_THRESHOLD
+from hdc_det.annotate import render_frame
+from hdc_det.partpoints import annotation_path_for_bank, load_annotation
+from hdc_det.pipeline import build_video_predictor, segment_and_match
+from hdc_det.runtime_device import pick_device
+from hdc_det.seedbox import propose_seed_box
+from hdc_det.trackio import serialize_frame
+from hdc_det.video_goal import (
+    enforce_runtime_rule_gate,
+    load_runtime_rule,
+    runtime_video_decision,
+)
 
 
-def _input_frames(args):
-    native_fps = None
-    source = None
-    if args.scenario:
-        from synth_video import generate
-        frames, _gt = generate(args.scenario, n_frames=args.n_frames)
-        source = {"type": "scenario", "name": args.scenario}
-        return enumerate(frames), source, native_fps
-    if args.frames_dir:
-        source = {"type": "frames_dir", "path": args.frames_dir}
-        return frames_from_dir(args.frames_dir, max_long_side=args.max_long_side), source, native_fps
-    info = video_info(args.video)
-    native_fps = info["fps"]
-    source = {"type": "video", "path": args.video, "native_fps": native_fps}
-    return frames_from_video(args.video, fps=args.fps, start=args.start,
-                             end=args.end, max_frames=args.max_frames,
-                             max_long_side=args.max_long_side), source, native_fps
+def sample_frames(video, fps, max_long_side):
+    """Sample a clip to (source_index, rgb_uint8) rows (vp_probe contract)."""
+    cap = cv2.VideoCapture(video)
+    if not cap.isOpened():
+        raise SystemExit(f"cannot open {video}")
+    native = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    step = max(1, round(native / fps)) if fps else 1
+    out = []
+    idx = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        if idx % step == 0:
+            h, w = frame.shape[:2]
+            scale = max_long_side / float(max(h, w))
+            if scale < 1.0:
+                frame = cv2.resize(frame, (round(w * scale), round(h * scale)),
+                                   interpolation=cv2.INTER_AREA)
+            out.append((idx, cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
+        idx += 1
+    cap.release()
+    return out
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenario", default=None)
-    ap.add_argument("--frames-dir", default=None)
-    ap.add_argument("--video", default=None)
-    ap.add_argument("--n-frames", type=int, default=8)
-    ap.add_argument("--fps", type=float, default=None)
-    ap.add_argument("--start", type=float, default=None)
-    ap.add_argument("--end", type=float, default=None)
-    ap.add_argument("--max-frames", type=int, default=None)
+    ap.add_argument("--video", required=True)
+    ap.add_argument("--seed-box", type=float, nargs=4, default=None,
+                    metavar=("X1", "Y1", "X2", "Y2"),
+                    help="target box on the sampled seed frame (processed "
+                         "coords); omit to auto-seed via the camera-"
+                         "compensated motion proposer (seedbox.py)")
+    ap.add_argument("--seed-frame", type=int, default=0,
+                    help="row index of the sampled frame the box refers to")
+    ap.add_argument("--fps", type=float, default=6.0)
     ap.add_argument("--max-long-side", type=int, default=1024)
-    ap.add_argument("--sam-every", type=int, default=1,
-                    help="discovery beats: run motion-guided SAM2 every N frames "
-                         "(tracker coasts on motion between beats)")
-    ap.add_argument("--roi-expand", type=float, default=DEFAULT_ROI_EXPAND,
-                    help="SAM2 motion ROI padding per side, as a fraction of the motion box")
     ap.add_argument("--device", default=None)
+    ap.add_argument("--bank", default=None,
+                    help="bank selector (overrides HDC_BANK): absolute path, "
+                         "repo-relative path, or bare name resolved to "
+                         "data/banks/<name>.npz; default data/bank.npz")
     ap.add_argument("--out-dir", default="track_video_out")
-    ap.add_argument("--out", default=None,
-                    help="deprecated legacy JSON path; use --out-dir")
     args = ap.parse_args()
-    if _source_count(args) != 1:
-        ap.error("exactly one of --scenario, --frames-dir, or --video is required")
-    if not math.isfinite(args.roi_expand) or not (0.05 <= args.roi_expand <= 1.0):
-        ap.error("--roi-expand must be a finite value between 0.05 and 1.0")
 
     os.makedirs(args.out_dir, exist_ok=True)
     frames_dir = os.path.join(args.out_dir, "frames")
     os.makedirs(frames_dir, exist_ok=True)
 
     device = pick_device(args.device)
-    frames, source, native_fps = _input_frames(args)
-    gen = build_motion_guided_sam2(device=device)
-    motion = MotionROITracker(
-        **SAM2_QUALITY_MOTION_KWARGS,
-        expand_frac=args.roi_expand,
-        # The CLI never publishes motion_debug, so skip the console heatmap.
-        publish_motion_field=False,
+    frames = sample_frames(args.video, args.fps, args.max_long_side)
+    if not frames:
+        raise SystemExit(f"no frames sampled from {args.video}")
+    print(f"{len(frames)} sampled frames from {args.video}")
+
+    height, width = frames[0][1].shape[:2]
+
+    seed_box, seed_frame = args.seed_box, args.seed_frame
+    if seed_box is None:
+        proposals = propose_seed_box(frames)
+        if not proposals:
+            raise SystemExit("auto-seed found no moving-object candidate; "
+                             "supply --seed-box")
+        top = proposals[0]
+        seed_box, seed_frame = top["box"], top["row"]
+        seed = {"mode": "auto", "row": seed_frame, "box": seed_box,
+                "confidence": top["confidence"]}
+        print(f"auto-seed: row {seed_frame} box {seed_box} "
+              f"(confidence {top['confidence']:.2f})")
+    else:
+        seed = {"mode": "manual", "row": seed_frame, "box": seed_box}
+
+    bank_path = (paths.resolve_bank_path(args.bank) if args.bank
+                 else paths.BANK_PATH)
+    print(f"bank: {bank_path}")
+    bank = Bank.load(bank_path)
+    video_rule, video_rule_provenance = load_runtime_rule(
+        paths.video_rule_path_for_bank(bank_path),
+        fallback_threshold=LOOSE_THRESHOLD,
+        bank_path=bank_path,
     )
-    bank = Bank.load("bank.npz")
-    try:
-        point_matcher = PointMatcher.from_render_dir(
-            os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "renders"))
-    except Exception as exc:
-        print(f"point matcher disabled: {exc}")
-        point_matcher = None
+    required_fps = video_rule_provenance.get("sampling_fps")
+    if required_fps is not None and abs(args.fps - float(required_fps)) > 1e-9:
+        raise SystemExit(f"locked video rule requires --fps {required_fps}")
+    predictor = build_video_predictor(device)
 
     rows = []
-    dims = {"width": None, "height": None}
 
-    def on_frame(index, frame_rgb, motion_boxes, seg_records, tracks, history):
-        if dims["width"] is None:
-            dims["height"], dims["width"] = frame_rgb.shape[:2]
+    def on_frame(record, rgb):
         frame_no = len(rows)
-        img = render_frame(frame_rgb, motion_boxes, seg_records, tracks, history)
-        img.save(os.path.join(frames_dir, f"{frame_no:04d}.png"))
-        rows.append(serialize_frame(index, motion_boxes, seg_records, tracks, history))
-        confirmed = rows[-1]["confirmed"]
-        print(f"frame {index}: {len(motion_boxes)} motion boxes, "
-              f"{len(seg_records)} segments, {len(tracks)} tracks, "
-              f"{confirmed} confirmed")
+        render_frame(rgb, record).save(
+            os.path.join(frames_dir, f"{frame_no:04d}.png"))
+        rows.append(serialize_frame(record))
+        if record.get("verdict") and record.get("bbox") is not None:
+            status = f'{record["verdict"]} {record.get("score", 0):.2f}'
+        else:
+            status = "no match"
+        print(f"frame {record['index']}: {status}")
 
-    process_sequence(frames, gen, bank, on_frame=on_frame,
-                     sam_every=args.sam_every,
-                     motion=motion,
-                     point_matcher=point_matcher)
+    records = segment_and_match(
+        frames,
+        seed_box,
+        bank,
+        predictor,
+        seed_frame=seed_frame,
+        on_frame=on_frame,
+        part_annotation=load_annotation(annotation_path_for_bank(bank_path)),
+    )
+    decision = runtime_video_decision(
+        records,
+        video_rule,
+        min_video_observations=video_rule_provenance[
+            "min_video_observations"
+        ],
+        min_bbox_longest_side=video_rule_provenance[
+            "min_bbox_longest_side"
+        ],
+        min_largest_component_fraction=video_rule_provenance[
+            "min_largest_component_fraction"
+        ],
+    )
+    enforce_runtime_rule_gate(
+        decision,
+        runtime_ready=video_rule_provenance.get("runtime_ready", False),
+    )
+    decision["rule_provenance"] = video_rule_provenance
+
     header = {
-        "source": source,
+        "source": args.video,
         "frame_count": len(rows),
-        "width": dims["width"],
-        "height": dims["height"],
-        "mode": "sam2",
-        "sam": {"backend": "sam2",
-                "sam_every": args.sam_every,
-                "roi_expand": args.roi_expand},
+        "width": width,
+        "height": height,
         "device": device,
+        "seed": seed,
+        "sampling_fps": args.fps,
     }
-    run = {"header": header, "frames": rows}
     run_path = os.path.join(args.out_dir, "run.json")
     with open(run_path, "w") as f:
-        json.dump(run, f, indent=1)
-    if args.out:
-        with open(args.out, "w") as f:
-            json.dump(run, f, indent=1)
+        json.dump(
+            {"header": header, "decision": decision, "frames": rows},
+            f,
+            indent=1,
+        )
 
-    out_fps = args.fps or native_fps or 6
-    _write_mp4(frames_dir, os.path.join(args.out_dir, "out.mp4"), out_fps)
+    mp4_path = os.path.join(args.out_dir, "out.mp4")
+    vw = cv2.VideoWriter(mp4_path, cv2.VideoWriter_fourcc(*"mp4v"),
+                         args.fps, (width, height))
+    for name in sorted(os.listdir(frames_dir)):
+        vw.write(cv2.imread(os.path.join(frames_dir, name)))
+    vw.release()
+    print(f"mp4 -> {mp4_path}")
     print(f"run -> {run_path}")
 
 

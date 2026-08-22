@@ -4,12 +4,12 @@ import os
 import numpy as np
 import pytest
 from PIL import Image
-from make_demo_scenes import (sky_clear, sky_overcast, apply_fog,
+from hdc_det.make_demo_scenes import (sky_clear, sky_overcast, apply_fog,
                               load_manifest, composite_drone, draw_birds,
                               band, bbox_iou, write_scenes_json, SCENES)
 
 needs_renders = pytest.mark.skipif(
-    not os.path.exists("renders/manifest.csv"),
+    not os.path.exists("data/renders/manifest.csv"),
     reason="renders/ is gitignored and absent on this checkout")
 
 
@@ -40,7 +40,7 @@ def test_apply_fog_pulls_toward_gray():
 
 @needs_renders
 def test_load_manifest_keys_are_int_pose_tuples():
-    m = load_manifest("renders")
+    m = load_manifest("data/renders")
     assert len(m) == 3744
     assert m[(0, -90, 0)] == "y000_p-090_r000.png"
 
@@ -49,7 +49,7 @@ def test_load_manifest_keys_are_int_pose_tuples():
 def test_composite_drone_pastes_at_requested_width():
     bg = Image.fromarray(sky_overcast(640, 360, np.random.default_rng(0)))
     before = np.asarray(bg).copy()
-    render = Image.open("renders/y000_p-090_r000.png")
+    render = Image.open("data/renders/y000_p-090_r000.png")
     bbox = composite_drone(bg, render, center=(320, 180), width_px=80)
     x, y, w, h = bbox
     assert abs(w - 80) <= 2
@@ -71,7 +71,7 @@ def test_draw_birds_marks_pixels_and_returns_boxes():
 
 
 def test_build_scene_returns_three_tuple_birds_only():
-    from make_demo_scenes import build_scene
+    from hdc_det.make_demo_scenes import build_scene
     spec = {"name": "t", "sky": "clear", "fog": 0.0, "birds": 2, "drones": []}
     img, drone_bboxes, bird_bboxes = build_scene(
         spec, {}, np.random.default_rng(11))
@@ -82,7 +82,7 @@ def test_build_scene_returns_three_tuple_birds_only():
 
 @needs_renders
 def test_build_scene_returns_drone_and_bird_bboxes():
-    from make_demo_scenes import build_scene, load_manifest
+    from hdc_det.make_demo_scenes import build_scene, load_manifest
     spec = next(s for s in SCENES if s["name"] == "clear_birds")
     img, drone_bboxes, bird_bboxes = build_scene(
         spec, load_manifest(), np.random.default_rng(11))

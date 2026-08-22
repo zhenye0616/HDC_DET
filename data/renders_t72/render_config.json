@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": -90.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "tank_3D_glb_downloads_2026-07-29",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "84ff01c3962e128275cf661f13eb90a0b5d505d2836c05b0e91a14c722ad97ec",
+  "grid": {
+    "pitch_step": 15.0,
+    "roll_step": 30.0,
+    "yaw_step": 15.0
+  },
+  "manifest_sha256": "6ba4e563364183212bbfb2df401523c47878b158bee5c2e7b0f64882167e5b6c",
+  "mesh_id": "t72_sketchfab_glb_a",
+  "mesh_lineage": "user_downloaded_sketchfab_t72_fbx_conversion_unaudited",
+  "model_filename": "tank_3D.glb",
+  "model_sha256": "25f79530b3cbdb8ee51106b4cb7ab4b4d72be93c05d4532c3bfe3ae06e7a4f36",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 3744,
+  "resolution": 512,
+  "schema_version": 2
+}

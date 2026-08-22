@@ -26,8 +26,10 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-RENDER_DIR = "renders"
-OUT_DIR = "calibration"
+from hdc_det import paths
+
+RENDER_DIR = paths.RENDERS_DIR
+OUT_DIR = paths.CALIBRATION_DIR
 CANON = 64          # canonical resolution
 GAMMAS = [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
 RNG = np.random.default_rng(0)

@@ -5,10 +5,12 @@ New module (HLDEO's generate_scene only inspired the seeded-track idea); reuses
 this repo's render/composite helpers. Trajectory/schedule helpers are pure and
 torch-free; generate() needs renders/.
 """
+import os
+
 import numpy as np
 from PIL import Image
 
-from make_demo_scenes import (sky_clear, sky_overcast, composite_drone,
+from hdc_det.make_demo_scenes import (sky_clear, sky_overcast, composite_drone,
                               load_manifest)
 
 W, H = 1280, 720
@@ -74,7 +76,8 @@ def generate(scenario, seed=7, n_frames=12):
             if slot is None:
                 continue
             fname = manifest[tuple(slot["pose"])]
-            render = Image.open("renders/" + fname)
+            from hdc_det import paths
+            render = Image.open(os.path.join(paths.RENDERS_DIR, fname))
             bbox = composite_drone(img, render, slot["center"], slot["width"])
             per_frame.append({"id": oid, "bbox": bbox, "pose": slot["pose"]})
         frames.append(np.asarray(img))

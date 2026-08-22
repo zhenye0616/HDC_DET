@@ -1,4 +1,4 @@
-from metrics import aggregate, build_report
+from hdc_det.metrics import aggregate, build_report
 
 
 def _scored(assigned, region_idx, score, bbox=(0, 0, 5, 5)):

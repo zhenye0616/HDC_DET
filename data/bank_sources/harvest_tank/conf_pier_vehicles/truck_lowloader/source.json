@@ -1,0 +1,25 @@
+{
+  "vehicle": "white tractor unit + blue low-loader trailer (articulated rig)",
+  "source_video": "unretained://pier_drone_orbit_source.mp4",
+  "source_note": "pier drone orbit, 1920x1080 29.97fps, 260s",
+  "segments": [
+    {
+      "window_sec": [
+        86,
+        98
+      ],
+      "seed_sec": 90,
+      "seed_box_1024": [
+        65,
+        50,
+        132,
+        93
+      ],
+      "origin": "truck_s1"
+    }
+  ],
+  "harvester": "data/bank_sources/harvest_boat/harvest_track.py",
+  "max_long_side": 1024,
+  "qa": "harvest_track area gate + >2x area-jump; then edge-touch + largest-component>=90%",
+  "fps": 3
+}

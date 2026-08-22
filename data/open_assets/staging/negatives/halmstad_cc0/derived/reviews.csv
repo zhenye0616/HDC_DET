@@ -1,0 +1,10 @@
+candidate_id,review_status,review_notes
+IR_AIRPLANE_018__f000247,visual_pass,"Aircraft boundary is followed; thermal bloom softens the contour, but wings and fuselage remain identifiable."
+IR_AIRPLANE_062__f000015,visual_reject,"The 25x13 source target collapses to a low-information blob."
+IR_AIRPLANE_074__f000318,visual_reject,"The 16x14 source target is below the practical shape-resolution floor."
+V_AIRPLANE_002__f000299,visual_pass,"Clean aircraft silhouette with useful fuselage, wing, tail, and landing-gear detail."
+V_AIRPLANE_008__f000258,visual_pass,"Clean underside silhouette with distinct swept wings, fuselage, engines, and tail."
+V_AIRPLANE_035__f000305,visual_reject,"The extracted 13x10 foreground is a compact blob without a reliable airframe boundary."
+V_AIRPLANE_049__f000053,visual_reject,"The extracted 18x9 foreground is too coarse and feature-poor for a shape confuser."
+V_AIRPLANE_050__f000281,visual_reject,"The extracted 34x14 foreground retains only a coarse frontal blob; wing and tail detail are insufficient."
+V_AIRPLANE_038__f000076,visual_pass,"Clean high-resolution side-oblique aircraft silhouette with distinct wings, tail, engines, and landing gear."

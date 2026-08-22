@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": 90.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "commons_shahed136_stl_idmental",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "35d2bee415b1983de74337374cf193c61b5a8c4481c0d8fc5b6cb57e82448f12",
+  "grid": {
+    "pitch_step": 15.0,
+    "roll_step": 30.0,
+    "yaw_step": 15.0
+  },
+  "manifest_sha256": "8b446313ea019ce52bb388e41fa3706c04b7da836c69983e3bf7546ffbd0a060",
+  "mesh_id": "commons_idmental_shahed136_v1",
+  "mesh_lineage": "idmental_b604d1f1",
+  "model_filename": "commons_idmental_shahed136.stl",
+  "model_sha256": "10f84a5cac8cc6945d3a02d36b406c32e103bed17aaa18a8ac4901ddc682b4c5",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 3744,
+  "resolution": 256,
+  "schema_version": 2
+}

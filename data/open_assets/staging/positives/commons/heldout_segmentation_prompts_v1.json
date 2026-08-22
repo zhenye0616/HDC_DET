@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "target_identity": "shahed-136",
+  "prompts": [
+    {
+      "asset_id": "commons_kermanshah_2023_018",
+      "bbox_xyxy": [0, 125, 1045, 680],
+      "positive_points": [[180, 220], [470, 350], [730, 405], [860, 475], [575, 545]],
+      "negative_points": [[220, 520], [690, 655], [955, 635], [390, 635]],
+      "selected_mask_index": 1,
+      "intended_use": "heldout_display_evaluation"
+    },
+    {
+      "asset_id": "commons_kermanshah_2023_033",
+      "bbox_xyxy": [0, 145, 1195, 690],
+      "positive_points": [[1035, 225], [760, 335], [290, 465], [880, 525], [420, 520]],
+      "negative_points": [[150, 210], [335, 240], [700, 710], [1110, 720]],
+      "selected_mask_index": 1,
+      "intended_use": "heldout_display_evaluation"
+    },
+    {
+      "asset_id": "commons_npu_russian_drone_found_2024_01",
+      "bbox_xyxy": [0, 275, 690, 485],
+      "positive_points": [[95, 420], [295, 375], [485, 350], [615, 370]],
+      "negative_points": [[375, 235], [575, 245], [705, 445]],
+      "selected_mask_index": 1,
+      "intended_use": "heldout_field_evaluation"
+    },
+    {
+      "asset_id": "commons_npu_russian_drone_found_2024_05",
+      "bbox_xyxy": [275, 400, 885, 610],
+      "positive_points": [[355, 500], [505, 500], [690, 500], [815, 535]],
+      "negative_points": [[155, 355], [755, 380], [520, 635]],
+      "selected_mask_index": 1,
+      "intended_use": "heldout_diagnostic_only"
+    }
+  ]
+}

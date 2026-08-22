@@ -1,0 +1,25 @@
+{
+  "vehicle": "M2 Bradley tracked IFV, side profile in snow",
+  "source_video": "external://DOD_ARMY_01.mp4",
+  "source_note": "1280x720 30fps; shot t=35-41",
+  "segments": [
+    {
+      "window_sec": [
+        35,
+        41
+      ],
+      "seed_sec": 36,
+      "seed_box_1024": [
+        164,
+        174,
+        744,
+        402
+      ],
+      "origin": "bradley"
+    }
+  ],
+  "harvester": "data/bank_sources/harvest_boat/harvest_track.py",
+  "max_long_side": 1024,
+  "qa": "harvest_track area gate + >2x area-jump; then edge-touch + largest-component>=90%",
+  "fps": 6
+}

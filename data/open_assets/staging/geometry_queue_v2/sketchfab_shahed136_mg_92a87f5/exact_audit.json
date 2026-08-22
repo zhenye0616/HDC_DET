@@ -1,0 +1,177 @@
+{
+  "api_binding": {
+    "api_face_count": 77168,
+    "api_vertex_count": 40168,
+    "author_username": "ghafurian.mahdi",
+    "canonical_license_id": "CC-BY-4.0",
+    "count_mismatch_is_not_automatic_identity_failure": true,
+    "declared_license_id": "CC-BY-4.0",
+    "declared_license_id_matches": true,
+    "expected_license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "import_vertex_count_matches_api": false,
+    "is_downloadable": true,
+    "license_label": "CC Attribution",
+    "license_url": "http://creativecommons.org/licenses/by/4.0/",
+    "license_url_matches": true,
+    "metadata_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/api_model.json",
+    "metadata_role": "publisher_record",
+    "metadata_sha256": "6f22d7ad5085e8476ebbef902eb37655678743094f64946cfd230e4f51db9353",
+    "metadata_viewer_url": "https://sketchfab.com/3d-models/suicide-drone-shahidshahed-136-92a87f5f4e6d4d5a9d56a27d09c49faf",
+    "name": "suicide drone shahid(Shahed) 136",
+    "source_url": "https://sketchfab.com/3d-models/suicide-drone-shahidshahed-136-92a87f5f4e6d4d5a9d56a27d09c49faf",
+    "source_url_contains_metadata_uid": true,
+    "triangulated_face_count_matches_api": true,
+    "uid": "92a87f5f4e6d4d5a9d56a27d09c49faf"
+  },
+  "archive": {
+    "exact_model_member_paths": [
+      "source/shahed 136.glb"
+    ],
+    "file_member_count": 2,
+    "format": "zip",
+    "member_count": 2,
+    "model_member_of_supplied_archive": true,
+    "path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/official_download.zip",
+    "publisher_archive_origin_verified": false,
+    "sha256": "19097515cd3767baad429ae5e91ab69c80d961263b82085fe1b23e1c749d8f88",
+    "size_bytes": 4184536
+  },
+  "asset_id": "sketchfab_shahed136_mg_92a87f5",
+  "audit_interpretation": {
+    "ambiguous_metric_collision_detected": false,
+    "eligible_for_bank": false,
+    "geometry_screen_passed": true,
+    "independent_authorship_proven": false,
+    "license_metadata_bound": true,
+    "lineage_collision_detected": false,
+    "manual_review_required": true,
+    "metadata_is_publisher_record": true,
+    "model_member_of_supplied_archive": true,
+    "publisher_archive_origin_verified": false,
+    "publisher_metadata_identity_bound": true
+  },
+  "blender_version": "4.5.10 LTS",
+  "declared_license": "CC-BY-4.0",
+  "dimension_screen": {
+    "method": "surface_area_weighted_PCA_then_vertex_bounds_v2",
+    "middle_to_largest_ratio": 0.71474378740417,
+    "orientation_is_not_physical_axis_label": true,
+    "passes_ratio_screen": true,
+    "principal_extents_model_units_desc": [
+      19.441853885655807,
+      13.89594428039211,
+      12.118969993976695
+    ],
+    "reference_length_m": 3.35,
+    "reference_span_m": 2.5,
+    "reference_span_to_length_ratio": 0.7462686567164178,
+    "relative_error_tolerance": 0.08,
+    "relative_ratio_error": 0.04224332487841212,
+    "screen_is_not_identity_confirmation": true,
+    "smallest_to_largest_ratio": 0.6233443613583614
+  },
+  "geometry_signatures": {
+    "radial_coarse_sha256": "986a50bbd8b444dbc02a99c3f66e1ba2052d458c1b2127d2429d8d08c91b8999",
+    "radial_fine_sha256": "dee6e1c412219e60101a60e08ac684ca72fe3edfdf30b4c43ead8764e4bb6389",
+    "rms_radius": 1.725447399790794,
+    "triangle_count": 77168,
+    "triangle_edges_coarse_sha256": "0fa7214097fcd36f5ddc20ef81c9eee790db48d1ac56c269eb9548bf5b558a6b",
+    "triangle_edges_fine_sha256": "13437fd7a79b2e8f98885afbc4cfa49441d14ef3641bcc53fb56828f3a743c7d",
+    "unique_vertex_count": 39740
+  },
+  "import_stats": {
+    "input_vertex_records": 59830,
+    "mesh_object_count": 4,
+    "objects": [
+      {
+        "name": "Cube",
+        "polygons": 12,
+        "triangles": 12,
+        "vertices": 24
+      },
+      {
+        "name": "Cube.001",
+        "polygons": 65976,
+        "triangles": 65976,
+        "vertices": 53296
+      },
+      {
+        "name": "Cylinder.001",
+        "polygons": 11174,
+        "triangles": 11174,
+        "vertices": 6498
+      },
+      {
+        "name": "Plane.001",
+        "polygons": 6,
+        "triangles": 6,
+        "vertices": 12
+      }
+    ],
+    "polygon_count": 77168,
+    "triangulated_face_count": 77168
+  },
+  "lineage_comparisons": [
+    {
+      "asset_id": "sketchfab_shahed136_chenzoss_af8ac3d",
+      "audit_path": "data/open_assets/staging/geometry_queue_v2/reference_audits/sketchfab_chenzoss_af8ac3d.audit.json",
+      "audit_sha256": "e8f088e201ad87df39ec0d2807e3b08001da95011af663fd6d446d9b992b46c6",
+      "classification": "no_lineage_collision_detected",
+      "compared_model_sha256": "67b9442d8d72fad9ec729a5e71cb1134ba19531547fac9c415900f2ad350108b",
+      "counts_match": false,
+      "exact_model_file_match": false,
+      "fingerprint_matches": {
+        "radial_coarse_sha256": false,
+        "radial_fine_sha256": false,
+        "triangle_edges_coarse_sha256": false,
+        "triangle_edges_fine_sha256": false
+      },
+      "independence_proven": false,
+      "reason": "transform-invariant fingerprints differ"
+    },
+    {
+      "asset_id": "commons_shahed136_stl_idmental",
+      "audit_path": "data/open_assets/staging/geometry_queue_v2/reference_audits/commons_idmental_b604d1f1.audit.json",
+      "audit_sha256": "a20a5f0061a57df9f5204b658556955766b7d1a99f3a26ff8ba0124af98201fc",
+      "classification": "no_lineage_collision_detected",
+      "compared_model_sha256": "10f84a5cac8cc6945d3a02d36b406c32e103bed17aaa18a8ac4901ddc682b4c5",
+      "counts_match": false,
+      "exact_model_file_match": false,
+      "fingerprint_matches": {
+        "radial_coarse_sha256": false,
+        "radial_fine_sha256": false,
+        "triangle_edges_coarse_sha256": false,
+        "triangle_edges_fine_sha256": false
+      },
+      "independence_proven": false,
+      "reason": "transform-invariant fingerprints differ"
+    }
+  ],
+  "model": {
+    "all_external_geometry_dependencies_archive_bound": true,
+    "extension": ".glb",
+    "external_dependencies": [],
+    "path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/extracted/source/shahed 136.glb",
+    "sha256": "0ff37cf8caed454ceb8ffb586afda5bd403652e25a13fc2a6f40a142cd4d9088",
+    "size_bytes": 3253188
+  },
+  "resource_limits": {
+    "external_wall_clock_timeout_required": true,
+    "max_model_bytes": 1073741824,
+    "max_objects": 1000,
+    "max_triangles": 4000000,
+    "max_vertices": 2000000,
+    "process_memory_limit_enforced": false
+  },
+  "schema_version": 2,
+  "source_url": "https://sketchfab.com/3d-models/suicide-drone-shahidshahed-136-92a87f5f4e6d4d5a9d56a27d09c49faf",
+  "topology": {
+    "boundary_edge_count": 2204,
+    "connected_component_count": 78,
+    "degenerate_triangle_count": 4,
+    "largest_component_vertex_fraction": 0.13286361348766984,
+    "nonmanifold_edge_count": 56,
+    "unique_edge_count": 116816,
+    "watertight_triangle_topology": false
+  }
+}

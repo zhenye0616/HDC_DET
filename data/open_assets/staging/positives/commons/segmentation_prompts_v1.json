@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "target_identity": "shahed-136",
+  "prompts": [
+    {
+      "asset_id": "commons_national_aerospace_park_2024_022",
+      "bbox_xyxy": [220, 10, 780, 420],
+      "positive_points": [[420, 145], [325, 310], [660, 300], [465, 345]],
+      "negative_points": [[275, 50], [315, 125], [345, 190], [720, 150], [720, 260], [205, 345], [457, 410], [565, 435]],
+      "selected_mask_index": 1,
+      "intended_use": "display_candidate"
+    },
+    {
+      "asset_id": "commons_npu_dnipropetrovsk_shahed_2024_01",
+      "bbox_xyxy": [0, 145, 1010, 830],
+      "positive_points": [[260, 405], [600, 410], [775, 590], [895, 665]],
+      "negative_points": [[490, 665], [710, 565], [1050, 650]],
+      "selected_mask_index": 1,
+      "intended_use": "occluded_diagnostic_only"
+    },
+    {
+      "asset_id": "commons_npu_dnipropetrovsk_shahed_2024_02",
+      "bbox_xyxy": [165, 195, 1160, 710],
+      "positive_points": [[420, 440], [680, 470], [825, 410], [1030, 350]],
+      "negative_points": [[270, 285], [930, 530], [1110, 590]],
+      "selected_mask_index": 1,
+      "intended_use": "occluded_diagnostic_only"
+    },
+    {
+      "asset_id": "commons_qom_2023_033",
+      "bbox_xyxy": [125, 70, 720, 485],
+      "positive_points": [[230, 180], [570, 180], [400, 215], [400, 390]],
+      "negative_points": [[325, 455], [475, 455], [115, 320]],
+      "selected_mask_index": 1,
+      "intended_use": "display_candidate"
+    },
+    {
+      "asset_id": "commons_qom_2023_042",
+      "bbox_xyxy": [350, 205, 1180, 545],
+      "positive_points": [[475, 350], [1040, 350], [760, 320], [650, 470]],
+      "negative_points": [[570, 575], [825, 575], [1195, 400]],
+      "selected_mask_index": 1,
+      "intended_use": "display_candidate"
+    },
+    {
+      "asset_id": "commons_qom_2023_095",
+      "bbox_xyxy": [25, 60, 675, 360],
+      "positive_points": [[135, 160], [570, 165], [340, 155], [400, 285]],
+      "negative_points": [[300, 390], [490, 390], [690, 250]],
+      "selected_mask_index": 1,
+      "intended_use": "display_candidate"
+    }
+  ]
+}

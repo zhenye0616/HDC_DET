@@ -1,0 +1,4 @@
+# frombelow + nose-on(238, same airframe) keep; oblique = foreshortened blob, reject
+webphoto2__frombelow_01.png
+webphoto2__noseon_shahed238_01.png
+# webphoto2__oblique_01.png  lumpy ground-lying blob, no clear airframe outline

@@ -1,0 +1,130 @@
+{
+  "api_binding": {
+    "api_face_count": 71238,
+    "api_vertex_count": 35752,
+    "author_username": "idmental.id",
+    "canonical_license_id": null,
+    "count_mismatch_is_not_automatic_identity_failure": true,
+    "declared_license_id": "CC-BY-4.0",
+    "declared_license_id_matches": false,
+    "expected_license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "import_vertex_count_matches_api": false,
+    "is_downloadable": false,
+    "license_label": null,
+    "license_url": "",
+    "license_url_matches": false,
+    "metadata_path": "data/open_assets/metadata/sketchfab/idmental_b604d1f1.json",
+    "metadata_role": "lineage_reference",
+    "metadata_sha256": "545224318fbcea403dc96be9d41411964790f576abf673add80af99869c88cbb",
+    "metadata_viewer_url": "https://sketchfab.com/3d-models/shahed-136-b604d1f1f8d04996a2959d34515bcf7d",
+    "name": "Shahed-136",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Shahed-136.stl",
+    "source_url_contains_metadata_uid": false,
+    "triangulated_face_count_matches_api": true,
+    "uid": "b604d1f1f8d04996a2959d34515bcf7d"
+  },
+  "archive": null,
+  "asset_id": "commons_shahed136_stl_idmental",
+  "audit_interpretation": {
+    "ambiguous_metric_collision_detected": false,
+    "eligible_for_bank": false,
+    "geometry_screen_passed": false,
+    "independent_authorship_proven": false,
+    "license_metadata_bound": false,
+    "lineage_collision_detected": false,
+    "manual_review_required": true,
+    "metadata_is_publisher_record": false,
+    "model_member_of_supplied_archive": false,
+    "publisher_archive_origin_verified": false,
+    "publisher_metadata_identity_bound": false
+  },
+  "blender_version": "4.5.10 LTS",
+  "declared_license": "CC-BY-4.0",
+  "dimension_screen": {
+    "method": "surface_area_weighted_PCA_then_vertex_bounds_v2",
+    "middle_to_largest_ratio": 0.9845704616497937,
+    "orientation_is_not_physical_axis_label": true,
+    "passes_ratio_screen": false,
+    "principal_extents_model_units_desc": [
+      7.997368630786035,
+      7.873972924796584,
+      1.697454419675214
+    ],
+    "reference_length_m": 3.35,
+    "reference_span_m": 2.5,
+    "reference_span_to_length_ratio": 0.7462686567164178,
+    "relative_error_tolerance": 0.08,
+    "relative_ratio_error": 0.31932441861072364,
+    "screen_is_not_identity_confirmation": true,
+    "smallest_to_largest_ratio": 0.21225161650556262
+  },
+  "geometry_signatures": {
+    "radial_coarse_sha256": "c34cd3ff487eac680ddd4de10765e8d2cf2135cd0b516ddc49f9073889a7627a",
+    "radial_fine_sha256": "1755908fa9fd0a5e00477be64436b812b0fda5c0156431d3af218a7d0e20755d",
+    "rms_radius": 3.042730181469169,
+    "triangle_count": 71238,
+    "triangle_edges_coarse_sha256": "e60900b8b8b39b33e822c670f10ffc17e0305a620db55f0af99e2394e44a2713",
+    "triangle_edges_fine_sha256": "9a5c7b607ac7ae7d55a7fd939c09905adec6ab5ee1dd97af94c5113b93857441",
+    "unique_vertex_count": 35664
+  },
+  "import_stats": {
+    "input_vertex_records": 35664,
+    "mesh_object_count": 1,
+    "objects": [
+      {
+        "name": "commons_idmental_shahed136",
+        "polygons": 71238,
+        "triangles": 71238,
+        "vertices": 35664
+      }
+    ],
+    "polygon_count": 71238,
+    "triangulated_face_count": 71238
+  },
+  "lineage_comparisons": [
+    {
+      "asset_id": "sketchfab_shahed136_chenzoss_af8ac3d",
+      "audit_path": "data/open_assets/staging/geometry_queue_v2/reference_audits/sketchfab_chenzoss_af8ac3d.audit.json",
+      "audit_sha256": "e8f088e201ad87df39ec0d2807e3b08001da95011af663fd6d446d9b992b46c6",
+      "classification": "no_lineage_collision_detected",
+      "compared_model_sha256": "67b9442d8d72fad9ec729a5e71cb1134ba19531547fac9c415900f2ad350108b",
+      "counts_match": false,
+      "exact_model_file_match": false,
+      "fingerprint_matches": {
+        "radial_coarse_sha256": false,
+        "radial_fine_sha256": false,
+        "triangle_edges_coarse_sha256": false,
+        "triangle_edges_fine_sha256": false
+      },
+      "independence_proven": false,
+      "reason": "transform-invariant fingerprints differ"
+    }
+  ],
+  "model": {
+    "all_external_geometry_dependencies_archive_bound": true,
+    "extension": ".stl",
+    "external_dependencies": [],
+    "path": "data/open_assets/raw/geometry/commons_idmental_shahed136.stl",
+    "sha256": "10f84a5cac8cc6945d3a02d36b406c32e103bed17aaa18a8ac4901ddc682b4c5",
+    "size_bytes": 3561984
+  },
+  "resource_limits": {
+    "external_wall_clock_timeout_required": true,
+    "max_model_bytes": 1073741824,
+    "max_objects": 1000,
+    "max_triangles": 4000000,
+    "max_vertices": 2000000,
+    "process_memory_limit_enforced": false
+  },
+  "schema_version": 2,
+  "source_url": "https://commons.wikimedia.org/wiki/File:Shahed-136.stl",
+  "topology": {
+    "boundary_edge_count": 118,
+    "connected_component_count": 10,
+    "degenerate_triangle_count": 0,
+    "largest_component_vertex_fraction": 0.3091633019291162,
+    "nonmanifold_edge_count": 50,
+    "unique_edge_count": 106891,
+    "watertight_triangle_topology": false
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "vehicle": "dark VW-Transporter-style panel van parked by the blue guard hut",
+  "source_video": "unretained://pier_drone_orbit_source.mp4",
+  "source_note": "pier drone orbit, 1920x1080 29.97fps, 260s",
+  "segments": [
+    {
+      "window_sec": [
+        136,
+        150
+      ],
+      "seed_sec": 140,
+      "seed_box_1024": [
+        849,
+        128,
+        909,
+        166
+      ],
+      "origin": "vanhut_s1"
+    },
+    {
+      "window_sec": [
+        226,
+        242
+      ],
+      "seed_sec": 232,
+      "seed_box_1024": [
+        707,
+        386,
+        776,
+        422
+      ],
+      "origin": "vanhut_s2"
+    }
+  ],
+  "harvester": "data/bank_sources/harvest_boat/harvest_track.py",
+  "max_long_side": 1024,
+  "qa": "harvest_track area gate + >2x area-jump; then edge-touch + largest-component>=90%",
+  "fps": 3
+}

@@ -1,0 +1,112 @@
+{
+  "api_binding": {
+    "api_face_count": 119999,
+    "api_vertex_count": 59997,
+    "author_username": "Chenzoss",
+    "canonical_license_id": "CC-BY-4.0",
+    "count_mismatch_is_not_automatic_identity_failure": true,
+    "declared_license_id": "CC-BY-4.0",
+    "declared_license_id_matches": true,
+    "expected_license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "import_vertex_count_matches_api": true,
+    "is_downloadable": true,
+    "license_label": "CC Attribution",
+    "license_url": "http://creativecommons.org/licenses/by/4.0/",
+    "license_url_matches": true,
+    "metadata_path": "data/open_assets/metadata/sketchfab/chenzoss_af8ac3d.json",
+    "metadata_role": "publisher_record",
+    "metadata_sha256": "7d83887df0b2a3149986d64db1fb46b45d972720a1a218b2d3cc6606fc3beecc",
+    "metadata_viewer_url": "https://sketchfab.com/3d-models/iranian-shahed-136-military-drone-af8ac3d45ade494fb280c99922513ae2",
+    "name": "Iranian Shahed-136 military drone",
+    "source_url": "https://sketchfab.com/3d-models/iranian-shahed-136-military-drone-af8ac3d45ade494fb280c99922513ae2",
+    "source_url_contains_metadata_uid": true,
+    "triangulated_face_count_matches_api": true,
+    "uid": "af8ac3d45ade494fb280c99922513ae2"
+  },
+  "archive": null,
+  "asset_id": "sketchfab_shahed136_chenzoss_af8ac3d",
+  "audit_interpretation": {
+    "ambiguous_metric_collision_detected": false,
+    "eligible_for_bank": false,
+    "geometry_screen_passed": true,
+    "independent_authorship_proven": false,
+    "license_metadata_bound": true,
+    "lineage_collision_detected": false,
+    "manual_review_required": true,
+    "metadata_is_publisher_record": true,
+    "model_member_of_supplied_archive": false,
+    "publisher_archive_origin_verified": false,
+    "publisher_metadata_identity_bound": true
+  },
+  "blender_version": "4.5.10 LTS",
+  "declared_license": "CC-BY-4.0",
+  "dimension_screen": {
+    "method": "surface_area_weighted_PCA_then_vertex_bounds_v2",
+    "middle_to_largest_ratio": 0.7566979722394015,
+    "orientation_is_not_physical_axis_label": true,
+    "passes_ratio_screen": true,
+    "principal_extents_model_units_desc": [
+      1.8982247414439017,
+      1.4363828127052627,
+      0.33939218382496206
+    ],
+    "reference_length_m": 3.35,
+    "reference_span_m": 2.5,
+    "reference_span_to_length_ratio": 0.7462686567164178,
+    "relative_error_tolerance": 0.08,
+    "relative_ratio_error": 0.013975282800798093,
+    "screen_is_not_identity_confirmation": true,
+    "smallest_to_largest_ratio": 0.17879452122555328
+  },
+  "geometry_signatures": {
+    "radial_coarse_sha256": "93daed9836c7f003bbbf7d0c1dd6efa0cd13c202776c197db442769555e91d5c",
+    "radial_fine_sha256": "cdf3d3450a05629371dca24bd184904ed21dd896faa7e7e8db199f69fce736e0",
+    "rms_radius": 0.6092899880463992,
+    "triangle_count": 119999,
+    "triangle_edges_coarse_sha256": "0b5ea6203b8739420669ce35bac0e9d7acb81af8a76af4a29d7e7fd3e234aad3",
+    "triangle_edges_fine_sha256": "6545cd176b9e87336b03e950fef9c7456a70ebec5adc2cde34e901dc1d3988f6",
+    "unique_vertex_count": 59997
+  },
+  "import_stats": {
+    "input_vertex_records": 59997,
+    "mesh_object_count": 1,
+    "objects": [
+      {
+        "name": "output",
+        "polygons": 119999,
+        "triangles": 119999,
+        "vertices": 59997
+      }
+    ],
+    "polygon_count": 119999,
+    "triangulated_face_count": 119999
+  },
+  "lineage_comparisons": [],
+  "model": {
+    "all_external_geometry_dependencies_archive_bound": true,
+    "extension": ".obj",
+    "external_dependencies": [],
+    "path": "data/open_assets/raw/geometry/sketchfab_chenzoss_af8ac3d_base.obj",
+    "sha256": "67b9442d8d72fad9ec729a5e71cb1134ba19531547fac9c415900f2ad350108b",
+    "size_bytes": 11729645
+  },
+  "resource_limits": {
+    "external_wall_clock_timeout_required": true,
+    "max_model_bytes": 1073741824,
+    "max_objects": 1000,
+    "max_triangles": 4000000,
+    "max_vertices": 2000000,
+    "process_memory_limit_enforced": false
+  },
+  "schema_version": 2,
+  "source_url": "https://sketchfab.com/3d-models/iranian-shahed-136-military-drone-af8ac3d45ade494fb280c99922513ae2",
+  "topology": {
+    "boundary_edge_count": 6,
+    "connected_component_count": 2,
+    "degenerate_triangle_count": 0,
+    "largest_component_vertex_fraction": 0.9993332999983332,
+    "nonmanifold_edge_count": 3,
+    "unique_edge_count": 180000,
+    "watertight_triangle_topology": false
+  }
+}

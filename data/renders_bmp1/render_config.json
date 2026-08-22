@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "bmp-1_flat_glb_downloads_2026-07-30",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "50468254ec0706ab57c876c04b5fead795c043e0833d0a4eec038601fc20a8ec",
+  "grid": {
+    "pitch_step": 15.0,
+    "roll_step": 30.0,
+    "yaw_step": 15.0
+  },
+  "manifest_sha256": "a57cdf38844a774ec5bf2f30df854c20e841de4a9938e2af5f9449b4dd26e3f7",
+  "mesh_id": "bmp1_sketchfab_glb_a",
+  "mesh_lineage": "user_downloaded_sketchfab_bmp1_flattened_join_bake_unaudited",
+  "model_filename": "bmp-1_flat.glb",
+  "model_sha256": "4d95e1a79f4a7e1afeea2d33673be4f8becafc4f7137ad552bf3882f2e30c2af",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 3744,
+  "resolution": 512,
+  "schema_version": 2
+}

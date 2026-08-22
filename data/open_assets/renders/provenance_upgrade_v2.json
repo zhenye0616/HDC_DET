@@ -1,0 +1,23 @@
+{
+  "schema_from": 1,
+  "schema_to": 2,
+  "purpose": "Bind every existing dense-sweep PNG byte to its manifest row before further experiments.",
+  "sweeps": [
+    {
+      "render_dir": "data/open_assets/renders/sketchfab_chenzoss_dense_v1",
+      "render_count": 3744,
+      "old_manifest_sha256": "e80d8857a391cd3aa4a4408c029b188c976c58d424fe470e244def03594fe028",
+      "new_manifest_sha256": "f6d067401bb3b62b6d3b7584e78d861674530da8d8b9645e87c2cea0f81329ea",
+      "old_config_file_sha256": "fa65220f6f890e45616006222b3268bd44d9c6290bce743bc39e178645a049f4",
+      "new_config_file_sha256": "55e5b5cf32bbad7a4a1dd9182052e9fc054d651390b953b123195d63738b7bfc"
+    },
+    {
+      "render_dir": "data/open_assets/renders/commons_idmental_dense_v1",
+      "render_count": 3744,
+      "old_manifest_sha256": "306f33a43d980c8fdebf2a7503f03188413db53b8235169df9fffdaea308211e",
+      "new_manifest_sha256": "8b446313ea019ce52bb388e41fa3706c04b7da836c69983e3bf7546ffbd0a060",
+      "old_config_file_sha256": "fbcf889583ef89b39bcf278922a5fea388ddf6de5be25ca9e5c2f121f614a5b3",
+      "new_config_file_sha256": "dfcd2b30e24e96486f156e476a5c427a4ae61d3671ee78095259ff35a4ed8d1c"
+    }
+  ]
+}

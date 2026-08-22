@@ -1,0 +1,26 @@
+{
+  "video": "footage/sources/confusers/eagle-gliding-in-a-clear-sky-bottom-view-1706.mp4",
+  "clip_id": "neg_eagle_mixkit_1706",
+  "label": "confuser",
+  "domain": "real",
+  "group": "mixkit_1706_original",
+  "suspect": false,
+  "seed_frame": 0,
+  "seed_box": [
+    425.0,
+    235.0,
+    510.0,
+    350.0
+  ],
+  "fps": 1.0,
+  "max_long_side": 1024,
+  "model": "facebook/sam2.1-hiera-tiny",
+  "device": "mps",
+  "frames_total": 24,
+  "masks_saved": 24,
+  "empty_frames": 0,
+  "area_min": 2527,
+  "area_median": 3956,
+  "area_max": 4872,
+  "elapsed_s": 8.1
+}

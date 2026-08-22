@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "sketchfab_shahed136_mg_92a87f5_Cylinder_001",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "90a0fdbc3ba723bc14f96f9243b0385468b1454ba2576c134bcaacb55cdbb9b4",
+  "grid": {
+    "pitch_step": 90.0,
+    "roll_step": 360.0,
+    "yaw_step": 360.0
+  },
+  "manifest_sha256": "6ae1efee4cc95dbd17c668d0f370bf20b6738b2e1ab7db1ffc325a2e4e65fc34",
+  "mesh_id": "review_Cylinder_001",
+  "mesh_lineage": "review_only_isolated_from_original_archive",
+  "model_filename": "Cylinder_001.glb",
+  "model_sha256": "7fb931ab5cacc6ab845a43b6c9822a358ce74e08c836947a6eed5a4a8fbe444d",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 3,
+  "resolution": 256,
+  "schema_version": 2
+}

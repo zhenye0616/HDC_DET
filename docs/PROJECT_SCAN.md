@@ -1,5 +1,10 @@
 # HDC_Det — Full Project Scan (decision-support)
 
+> **Historical snapshot (2026-06-20).** This describes the removed SAM1,
+> motion/temporal, and early console paths. It is retained for provenance, not
+> as runtime documentation. See `AGENTS.md` and `docs/README_RUNTIME.md` for
+> the current system.
+
 **Date:** 2026-06-20 · **Branch:** `northstar-vision` · **HEAD:** `8f24caa`
 **Method:** 6 parallel read-only agents, one per subsystem, synthesized here. Read-only — no code changed.
 **Purpose:** a single reference for making the live-video-demo decision (and others). Sections 1–6 are the per-subsystem detail; the top matter is the synthesis.
@@ -428,4 +433,3 @@ No spec yet for super-resolution or Stage 3.
 6. **Device-routing change is complete and safe to commit independently** of the console work.
 
 *Note: `Slides - Drone Detection.pptx` has no extractable text (image/diagram-only slides).*
-

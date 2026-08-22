@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "sketchfab_shahed136_mg_92a87f5",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "b7718fdd3e1b5de550aa66de8db9348ca3cd21375c449ac110d95f01b9053806",
+  "grid": {
+    "pitch_step": 90.0,
+    "roll_step": 90.0,
+    "yaw_step": 90.0
+  },
+  "manifest_sha256": "f2ce57d17a3d8dc8c5dc5f2cf58f384623607b8af06b0473c44b04a89146f2ad",
+  "mesh_id": "0ff37cf8caed454ceb8ffb586afda5bd403652e25a13fc2a6f40a142cd4d9088",
+  "mesh_lineage": "candidate_independent_no_collision_detected_manual_review_required",
+  "model_filename": "shahed 136.glb",
+  "model_sha256": "0ff37cf8caed454ceb8ffb586afda5bd403652e25a13fc2a6f40a142cd4d9088",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 48,
+  "resolution": 256,
+  "schema_version": 2
+}

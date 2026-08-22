@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "sketchfab_shahed136_mg_92a87f5_Plane_001",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "0211393ef1b51136827f2e504e8036e8479e768612003681f8d018e54fe819b1",
+  "grid": {
+    "pitch_step": 90.0,
+    "roll_step": 90.0,
+    "yaw_step": 90.0
+  },
+  "manifest_sha256": "8e3937e08a5f1e4c964324d607ea559f94aed0f37c69747cd019921783c573f8",
+  "mesh_id": "review_Plane_001",
+  "mesh_lineage": "review_only_isolated_from_original_archive",
+  "model_filename": "Plane_001.glb",
+  "model_sha256": "48ca0b457cbaedbadd649d45e336027b266200642dbc265a568145c0e04ca80e",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 48,
+  "resolution": 192,
+  "schema_version": 2
+}

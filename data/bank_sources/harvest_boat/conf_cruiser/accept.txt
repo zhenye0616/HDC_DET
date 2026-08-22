@@ -1,0 +1,142 @@
+cruiser30__f0000.png
+cruiser30__f0001.png
+cruiser30__f0002.png
+cruiser30__f0003.png
+cruiser30__f0004.png
+cruiser30__f0005.png
+cruiser30__f0006.png
+cruiser30__f0011.png
+cruiser30__f0013.png
+cruiser30__f0015.png
+cruiser30__f0016.png
+cruiser30__f0022.png
+cruiser30__f0024.png
+cruiser30__f0025.png
+cruiser30__f0026.png
+cruiser30__f0027.png
+cruiser30__f0028.png
+cruiser30__f0029.png
+cruiser30__f0030.png
+cruiser30__f0031.png
+cruiser30__f0032.png
+cruiser30__f0033.png
+cruiser30__f0034.png
+cruiser30__f0035.png
+cruiser30__f0036.png
+cruiser30__f0037.png
+cruiser30__f0038.png
+cruiser30__f0039.png
+cruiser30__f0040.png
+cruiser30__f0041.png
+cruiser30__f0042.png
+cruiser30__f0043.png
+cruiser30__f0044.png
+cruiser30__f0045.png
+cruiser30__f0046.png
+cruiser30__f0047.png
+cruiser30__f0048.png
+cruiser30__f0049.png
+cruiser30__f0050.png
+cruiser30__f0051.png
+cruiser30__f0052.png
+cruiser30__f0053.png
+cruiser30__f0054.png
+cruiser30__f0055.png
+cruiser30__f0056.png
+cruiser30__f0057.png
+cruiser30__f0058.png
+cruiser30__f0059.png
+cruiser30__f0060.png
+cruiser30__f0061.png
+cruiser30__f0062.png
+cruiser30__f0063.png
+cruiser30__f0064.png
+cruiser30__f0065.png
+cruiser30__f0066.png
+cruiser30__f0067.png
+cruiser30__f0068.png
+cruiser30__f0069.png
+cruiser30__f0070.png
+cruiser30__f0071.png
+cruiser30__f0072.png
+cruiser30__f0073.png
+cruiser30__f0074.png
+cruiser30__f0075.png
+cruiser30__f0076.png
+cruiser30__f0077.png
+cruiser30__f0078.png
+cruiser30__f0079.png
+cruiser30__f0080.png
+cruiser30__f0081.png
+cruiser30__f0082.png
+cruiser30__f0083.png
+cruiser30__f0084.png
+cruiser30__f0085.png
+cruiser30__f0086.png
+cruiser30__f0087.png
+cruiser30__f0089.png
+cruiser30__f0090.png
+cruiser30__f0091.png
+cruiser30__f0092.png
+cruiser30__f0093.png
+cruiser30__f0094.png
+cruiser30__f0095.png
+cruiser30__f0096.png
+cruiser30__f0097.png
+cruiser30__f0098.png
+cruiser30__f0099.png
+cruiser30__f0100.png
+cruiser30__f0101.png
+cruiser30__f0102.png
+cruiser30__f0103.png
+cruiser30__f0104.png
+cruiser30__f0105.png
+cruiser30__f0106.png
+cruiser30__f0110.png
+cruiser30__f0112.png
+cruiser30__f0113.png
+cruiser30__f0114.png
+cruiser30__f0115.png
+cruiser30__f0116.png
+cruiser30__f0117.png
+cruiser30__f0118.png
+cruiser30__f0119.png
+cruiser30__f0120.png
+cruiser30__f0121.png
+cruiser30__f0122.png
+cruiser30__f0123.png
+cruiser30__f0124.png
+cruiser30__f0125.png
+cruiser30__f0126.png
+cruiser30__f0127.png
+cruiser30__f0128.png
+cruiser30__f0129.png
+cruiser30__f0130.png
+cruiser30__f0131.png
+cruiser30__f0132.png
+cruiser30__f0133.png
+cruiser30__f0134.png
+cruiser30__f0135.png
+# cruiser30__f0007.png  (area 284 vs median 138)
+# cruiser30__f0008.png  (area 289 vs median 138)
+# cruiser30__f0009.png  (area 282 vs median 138)
+# cruiser30__f0010.png  (area 281 vs median 138)
+# cruiser30__f0012.png  (area 289 vs median 138)
+# cruiser30__f0014.png  (area 290 vs median 138)
+# cruiser30__f0017.png  (area 290 vs median 138)
+# cruiser30__f0018.png  (area 277 vs median 138)
+# cruiser30__f0019.png  (area 280 vs median 138)
+# cruiser30__f0020.png  (area 281 vs median 138)
+# cruiser30__f0021.png  (area 277 vs median 138)
+# cruiser30__f0023.png  (area 276 vs median 138)
+# cruiser30__f0088.png  (area 65 vs median 138)
+# cruiser30__f0107.png  (area 67 vs median 138)
+# cruiser30__f0108.png  (area 56 vs median 138)
+# cruiser30__f0109.png  (area 67 vs median 138)
+# cruiser30__f0111.png  (area 65 vs median 138)
+# cruiser30__f0137.png  (area 55 vs median 138)
+# cruiser30__f0138.png  (area 54 vs median 138)
+# cruiser30__f0139.png  (area 48 vs median 138)
+# cruiser30__f0140.png  (area 58 vs median 138)
+# cruiser30__f0141.png  (area 51 vs median 138)
+# cruiser30__f0142.png  (area 47 vs median 138)

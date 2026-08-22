@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "purpose": "ablation_source_evidence_binding_upgrade",
+  "artifacts_rebuilt": false,
+  "live_bank_changed": false,
+  "manifests": [
+    {
+      "path": "data/open_assets/positive_sources_open_v1.csv",
+      "prior_sha256_recorded_in_historical_experiments": "7debb71448393352d755909eb07cf523efc935097fea58448d08e6e14a6be9cb",
+      "evidence_bound_schema_sha256": "e06f973c78e7ba2902332c0e26ab2b3fba7797fd3a790407c27f3bc2377d23b9",
+      "evidence_manifest_sha256": "7de476e6e91ad9d9dcd0ffe64c7b62c89cca409c847e2cf589ddaf733644ad62",
+      "evidence_run_sha256": "f9ef520db5b86ca053d7b68ab1c13b262899f5a0830d1726d31ab2f8267f773f"
+    },
+    {
+      "path": "data/open_assets/positive_sources_commons_qom_ablation_v1.csv",
+      "prior_sha256_recorded_in_historical_experiments": "3d6609070c4b2c85c6ee7b3b40c89bdafec6a8a5b603270c5dff8cfb2770eb73",
+      "evidence_bound_schema_sha256": "559a9693fde307bba135bf7ad019b6a524160412b9bb240506fea72ff79da53e",
+      "evidence_manifest_sha256": "55950304e32e6968e88b58e9003d8d56a829624c0abe64b7a169140b69afa79e",
+      "evidence_run_sha256": "8f1b5b9731f1f650862bfc80478e889c40ecc19e1fa0930fa2d917e01e8526a6"
+    }
+  ],
+  "note": "Historical experiment NPZ, sidecar, build, evaluation, and query artifacts were not rewritten. Their embedded old source-manifest hashes remain correct for those historical runs but no longer equal the upgraded ledger bytes at the same paths. Rebuilds must use new output paths and will bind the new evidence-backed hashes."
+}

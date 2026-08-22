@@ -1,0 +1,263 @@
+# t72_pier harvest: 257 SAM2-propagated silhouettes, 6 seeded segments.
+# Frames within 10 s of the held-out eval windows (38-58 s, 232-252 s) are
+# commented out: they are near-duplicates of the eval clips' own frames
+# (segB__f00072 at t=36.8 s is the same shot/scale as drive20s frame 0).
+# Uncommenting them reproduces the contaminated 257-real bank (t72_v1_full).
+
+segA__f00000.png
+segA__f00002.png
+segA__f00004.png
+segA__f00006.png
+segA__f00008.png
+segA__f00010.png
+segA__f00012.png
+segA__f00014.png
+segA__f00016.png
+segA__f00018.png
+segA__f00020.png
+segA__f00022.png
+segA__f00024.png
+segA__f00026.png
+segA__f00028.png
+segA__f00030.png
+segA__f00032.png
+segA__f00034.png
+segA__f00036.png
+segA__f00038.png
+segA__f00040.png
+segA__f00045.png
+segA__f00047.png
+segB__f00000.png
+segB__f00002.png
+segB__f00004.png
+segB__f00006.png
+segB__f00008.png
+segB__f00010.png
+segB__f00012.png
+segB__f00014.png
+segB__f00016.png
+segB__f00018.png
+segB__f00020.png
+segB__f00022.png
+segB__f00024.png
+segB__f00026.png
+segB__f00028.png
+# guard-band segB__f00062.png
+# guard-band segB__f00064.png
+# guard-band segB__f00066.png
+# guard-band segB__f00068.png
+# guard-band segB__f00070.png
+# guard-band segB__f00072.png
+# guard-band segC__f00000.png
+# guard-band segC__f00002.png
+# guard-band segC__f00004.png
+# guard-band segC__f00006.png
+# guard-band segC__f00008.png
+# guard-band segC__f00010.png
+# guard-band segC__f00012.png
+# guard-band segC__f00014.png
+# guard-band segC__f00016.png
+# guard-band segC__f00018.png
+# guard-band segC__f00020.png
+# guard-band segC__f00022.png
+# guard-band segC__f00024.png
+# guard-band segC__f00026.png
+# guard-band segC__f00028.png
+# guard-band segC__f00030.png
+# guard-band segC__f00032.png
+# guard-band segC__f00034.png
+# guard-band segC__f00036.png
+# guard-band segC__f00038.png
+# guard-band segC__f00040.png
+# guard-band segC__f00042.png
+segC__f00044.png
+segC__f00046.png
+segC__f00048.png
+segC__f00050.png
+segC__f00052.png
+segC__f00054.png
+segC__f00056.png
+segC__f00058.png
+segC__f00060.png
+segC__f00062.png
+segC__f00064.png
+segC__f00066.png
+segC__f00068.png
+segC__f00070.png
+segC__f00072.png
+segC__f00074.png
+segC__f00076.png
+segC__f00078.png
+segC__f00080.png
+segC__f00082.png
+segC__f00084.png
+segC__f00086.png
+segC__f00088.png
+segC__f00090.png
+segD__f00000.png
+segD__f00002.png
+segD__f00004.png
+segD__f00006.png
+segD__f00008.png
+segD__f00010.png
+segD__f00012.png
+segD__f00014.png
+segD__f00016.png
+segD__f00018.png
+segD__f00020.png
+segD__f00022.png
+segD__f00024.png
+segD__f00026.png
+segD__f00028.png
+segD__f00030.png
+segD__f00032.png
+segD__f00034.png
+segD__f00036.png
+segD__f00038.png
+segD__f00040.png
+segD__f00042.png
+segD__f00044.png
+segD__f00046.png
+segD__f00048.png
+segD__f00050.png
+segD__f00052.png
+segD__f00054.png
+segD__f00056.png
+segD__f00058.png
+segD__f00060.png
+segD__f00062.png
+segD__f00064.png
+segD__f00066.png
+segD__f00068.png
+segD__f00070.png
+segD__f00072.png
+segD__f00074.png
+segD__f00076.png
+segD__f00078.png
+segD__f00080.png
+segD__f00082.png
+segD__f00084.png
+segD__f00086.png
+segD__f00088.png
+segD__f00090.png
+segD__f00092.png
+segD__f00094.png
+segD__f00096.png
+segD__f00098.png
+segD__f00100.png
+segD__f00102.png
+segD__f00104.png
+segD__f00106.png
+segD__f00108.png
+segD__f00110.png
+segD__f00112.png
+segD__f00114.png
+segD__f00116.png
+segD__f00118.png
+segE__f00000.png
+segE__f00002.png
+segE__f00004.png
+segE__f00006.png
+segE__f00008.png
+segE__f00010.png
+segE__f00012.png
+segE__f00014.png
+segE__f00016.png
+segE__f00018.png
+segE__f00020.png
+segE__f00022.png
+segE__f00024.png
+segE__f00026.png
+segE__f00028.png
+segE__f00030.png
+segE__f00032.png
+segE__f00034.png
+segE__f00036.png
+segE__f00038.png
+segE__f00040.png
+segE__f00042.png
+segE__f00044.png
+segE__f00046.png
+segE__f00048.png
+segE__f00050.png
+segE__f00052.png
+segE__f00054.png
+segE__f00056.png
+segE__f00058.png
+segE__f00060.png
+segE__f00062.png
+segE__f00064.png
+segE__f00066.png
+segE__f00068.png
+segE__f00070.png
+segE__f00072.png
+segE__f00074.png
+segE__f00076.png
+segE__f00078.png
+segE__f00080.png
+segE__f00082.png
+segE__f00084.png
+segE__f00086.png
+segE__f00088.png
+segE__f00090.png
+segE__f00092.png
+segE__f00094.png
+segE__f00096.png
+segE__f00098.png
+segE__f00100.png
+segE__f00105.png
+segE__f00107.png
+segE__f00109.png
+segE__f00111.png
+segE__f00113.png
+segE__f00115.png
+segF__f00000.png
+segF__f00002.png
+segF__f00004.png
+segF__f00006.png
+segF__f00008.png
+segF__f00010.png
+segF__f00012.png
+segF__f00014.png
+segF__f00016.png
+segF__f00018.png
+segF__f00020.png
+segF__f00022.png
+segF__f00024.png
+segF__f00026.png
+segF__f00028.png
+segF__f00030.png
+segF__f00032.png
+segF__f00034.png
+segF__f00036.png
+segF__f00038.png
+segF__f00040.png
+segF__f00042.png
+segF__f00044.png
+segF__f00046.png
+segF__f00048.png
+segF__f00050.png
+segF__f00052.png
+segF__f00054.png
+segF__f00056.png
+segF__f00058.png
+# guard-band segF__f00060.png
+# guard-band segF__f00062.png
+# guard-band segF__f00064.png
+# guard-band segF__f00066.png
+# guard-band segF__f00068.png
+# guard-band segF__f00070.png
+# guard-band segF__f00072.png
+# guard-band segF__f00074.png
+# guard-band segF__f00076.png
+# guard-band segF__f00078.png
+# guard-band segF__f00080.png
+# guard-band segF__f00082.png
+# guard-band segF__f00084.png
+# guard-band segF__f00086.png
+# guard-band segF__f00088.png
+# guard-band segF__f00090.png
+# guard-band segF__f00092.png
+# guard-band segF__f00094.png
+# guard-band segF__f00096.png
+# guard-band segF__f00098.png

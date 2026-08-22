@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "receipt_id": "user_supplied_sketchfab_shahed136_archives_20260715_v1",
+  "recorded_at": "2026-07-15T21:43:21-07:00",
+  "recorded_by": "codex_geometry_audit_v2",
+  "operation": "move",
+  "user_requested_move": true,
+  "publisher_archive_origin_verified": false,
+  "authenticated_download_receipt_captured": false,
+  "bank_eligibility_granted_by_receipt": false,
+  "archive_filename_label_note": "The repository filename official_download.zip is not evidence of publisher origin; origin remains independently unverified.",
+  "assets": [
+    {
+      "asset_id": "sketchfab_shahed136_mg_92a87f5",
+      "landing_url": "https://sketchfab.com/3d-models/suicide-drone-shahidshahed-136-92a87f5f4e6d4d5a9d56a27d09c49faf",
+      "original_user_path": "external://suicide-drone-shahidshahed-136.zip",
+      "repository_archive_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/official_download.zip",
+      "original_path_absent_after_move": true,
+      "archive_sha256": "19097515cd3767baad429ae5e91ab69c80d961263b82085fe1b23e1c749d8f88",
+      "archive_size_bytes": 4184536,
+      "archive_members": [
+        {
+          "path": "source/shahed 136.glb",
+          "sha256": "0ff37cf8caed454ceb8ffb586afda5bd403652e25a13fc2a6f40a142cd4d9088",
+          "size_bytes": 3253188
+        },
+        {
+          "path": "textures/tire_normal_0.png",
+          "sha256": "dc65cbaa6621d4fc16bd3c271b7917fecf3b8d6bfa70e72adfef48e4f476eeb3",
+          "size_bytes": 931080
+        }
+      ],
+      "model_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/extracted/source/shahed 136.glb",
+      "model_sha256": "0ff37cf8caed454ceb8ffb586afda5bd403652e25a13fc2a6f40a142cd4d9088",
+      "model_size_bytes": 3253188,
+      "exact_model_member_paths": [
+        "source/shahed 136.glb"
+      ],
+      "model_member_of_supplied_archive": true,
+      "all_external_geometry_dependencies_archive_bound": true,
+      "api_metadata_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/api_model.json",
+      "metadata_sha256": "6f22d7ad5085e8476ebbef902eb37655678743094f64946cfd230e4f51db9353",
+      "publisher_model_uid": "92a87f5f4e6d4d5a9d56a27d09c49faf",
+      "publisher_username": "ghafurian.mahdi",
+      "exact_audit_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_mg_92a87f5/exact_audit.json",
+      "exact_audit_sha256": "d14dbf6dbcba24abe4b70e6cb4bcea7c853ed75b4d19dca7394adf1e8b89288a",
+      "triangulated_face_count_matches_api": true,
+      "publisher_archive_origin_verified": false,
+      "independent_authorship_proven": false,
+      "manual_disposition": "rejected_for_bank_geometry",
+      "manual_disposition_reason": "Composite showcase scene; aggregate dimension pass is invalid and the isolated drone sub-object has an apparent span-to-length ratio about 23.7 percent below the technical reference."
+    },
+    {
+      "asset_id": "sketchfab_shahed136_faintastic_bc87541",
+      "landing_url": "https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7",
+      "original_user_path": "external://shahed-136.zip",
+      "repository_archive_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/official_download.zip",
+      "original_path_absent_after_move": true,
+      "archive_sha256": "232757e7e2a2d4917b4c539705cfa4f33942193e42494813f02d754fa2d75f58",
+      "archive_size_bytes": 1263400,
+      "archive_members": [
+        {
+          "path": "source/Shahed 136.fbx",
+          "sha256": "7222941fa85c4209eab8f0ef5604c4f1c77c4dbb485d0e83d62df120936d4ebb",
+          "size_bytes": 1263260
+        }
+      ],
+      "model_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/extracted/source/Shahed 136.fbx",
+      "model_sha256": "7222941fa85c4209eab8f0ef5604c4f1c77c4dbb485d0e83d62df120936d4ebb",
+      "model_size_bytes": 1263260,
+      "exact_model_member_paths": [
+        "source/Shahed 136.fbx"
+      ],
+      "model_member_of_supplied_archive": true,
+      "all_external_geometry_dependencies_archive_bound": true,
+      "api_metadata_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/api_model.json",
+      "metadata_sha256": "fe2cd7dd1cbe42b53f7d48b7f9b4b37210c14e833f56cc2e79f13990eb313e55",
+      "publisher_model_uid": "bc8754128c9d48c48baadeff1db8f0c7",
+      "publisher_username": "faintastic",
+      "exact_audit_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/exact_audit.json",
+      "exact_audit_sha256": "d6c41e73868d721ba043548bcb022cdd633d8bc67b734b595a5b4cba14331d1d",
+      "triangulated_face_count_matches_api": true,
+      "publisher_archive_origin_verified": false,
+      "independent_authorship_proven": false,
+      "manual_disposition": "accepted_for_isolated_candidate_rendering",
+      "manual_disposition_reason": "Exact FBX binding, publisher metadata, dimensions, non-collision fingerprints, and manual coarse views passed; live-bank promotion remains a separate evaluation decision."
+    }
+  ]
+}

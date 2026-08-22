@@ -1,0 +1,35 @@
+{
+  "video": "footage/clips/synthetic/gta_shahed_042-049.mp4",
+  "proposals": [
+    {
+      "row": 10,
+      "box": [
+        687,
+        406,
+        728,
+        440
+      ],
+      "confidence": 1.0
+    },
+    {
+      "row": 8,
+      "box": [
+        403,
+        344,
+        453,
+        371
+      ],
+      "confidence": 0.9657
+    },
+    {
+      "row": 7,
+      "box": [
+        889,
+        530,
+        973,
+        576
+      ],
+      "confidence": 0.9426
+    }
+  ]
+}

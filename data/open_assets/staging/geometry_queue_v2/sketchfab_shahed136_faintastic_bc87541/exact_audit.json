@@ -1,0 +1,177 @@
+{
+  "api_binding": {
+    "api_face_count": 41856,
+    "api_vertex_count": 21713,
+    "author_username": "faintastic",
+    "canonical_license_id": "CC-BY-4.0",
+    "count_mismatch_is_not_automatic_identity_failure": true,
+    "declared_license_id": "CC-BY-4.0",
+    "declared_license_id_matches": true,
+    "expected_license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "import_vertex_count_matches_api": false,
+    "is_downloadable": true,
+    "license_label": "CC Attribution",
+    "license_url": "http://creativecommons.org/licenses/by/4.0/",
+    "license_url_matches": true,
+    "metadata_path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/api_model.json",
+    "metadata_role": "publisher_record",
+    "metadata_sha256": "fe2cd7dd1cbe42b53f7d48b7f9b4b37210c14e833f56cc2e79f13990eb313e55",
+    "metadata_viewer_url": "https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7",
+    "name": "Shahed 136",
+    "source_url": "https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7",
+    "source_url_contains_metadata_uid": true,
+    "triangulated_face_count_matches_api": true,
+    "uid": "bc8754128c9d48c48baadeff1db8f0c7"
+  },
+  "archive": {
+    "exact_model_member_paths": [
+      "source/Shahed 136.fbx"
+    ],
+    "file_member_count": 1,
+    "format": "zip",
+    "member_count": 1,
+    "model_member_of_supplied_archive": true,
+    "path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/official_download.zip",
+    "publisher_archive_origin_verified": false,
+    "sha256": "232757e7e2a2d4917b4c539705cfa4f33942193e42494813f02d754fa2d75f58",
+    "size_bytes": 1263400
+  },
+  "asset_id": "sketchfab_shahed136_faintastic_bc87541",
+  "audit_interpretation": {
+    "ambiguous_metric_collision_detected": false,
+    "eligible_for_bank": false,
+    "geometry_screen_passed": true,
+    "independent_authorship_proven": false,
+    "license_metadata_bound": true,
+    "lineage_collision_detected": false,
+    "manual_review_required": true,
+    "metadata_is_publisher_record": true,
+    "model_member_of_supplied_archive": true,
+    "publisher_archive_origin_verified": false,
+    "publisher_metadata_identity_bound": true
+  },
+  "blender_version": "4.5.10 LTS",
+  "declared_license": "CC-BY-4.0",
+  "dimension_screen": {
+    "method": "surface_area_weighted_PCA_then_vertex_bounds_v2",
+    "middle_to_largest_ratio": 0.7307246421918155,
+    "orientation_is_not_physical_axis_label": true,
+    "passes_ratio_screen": true,
+    "principal_extents_model_units_desc": [
+      2.4073598230467255,
+      1.759117145322771,
+      0.3050645022676778
+    ],
+    "reference_length_m": 3.35,
+    "reference_span_m": 2.5,
+    "reference_span_to_length_ratio": 0.7462686567164178,
+    "relative_error_tolerance": 0.08,
+    "relative_ratio_error": 0.020828979462967086,
+    "screen_is_not_identity_confirmation": true,
+    "smallest_to_largest_ratio": 0.12672160569731195
+  },
+  "geometry_signatures": {
+    "radial_coarse_sha256": "8596c698397be48b8e75f5e9a34c53f301ba1e6076ddabd88a75488bd5619349",
+    "radial_fine_sha256": "d9b82ef4108c3f367787db33f50a4525d9635fdaac353ed6f8d0442365ec18ed",
+    "rms_radius": 0.42502772079567264,
+    "triangle_count": 41856,
+    "triangle_edges_coarse_sha256": "d867e6be0cace7fffaa81457c0552635129b1f6ba020b0f24a38c0f73646b1f0",
+    "triangle_edges_fine_sha256": "baa79eb24c6370bbb7b735730efa2782a26597bd10ea5305c53af820e7a21fb2",
+    "unique_vertex_count": 21197
+  },
+  "import_stats": {
+    "input_vertex_records": 21244,
+    "mesh_object_count": 4,
+    "objects": [
+      {
+        "name": "Baling baling",
+        "polygons": 1325,
+        "triangles": 2862,
+        "vertices": 1452
+      },
+      {
+        "name": "Komponen",
+        "polygons": 2598,
+        "triangles": 5516,
+        "vertices": 2873
+      },
+      {
+        "name": "Mesin",
+        "polygons": 13636,
+        "triangles": 28796,
+        "vertices": 14500
+      },
+      {
+        "name": "Utama",
+        "polygons": 2417,
+        "triangles": 4682,
+        "vertices": 2419
+      }
+    ],
+    "polygon_count": 19976,
+    "triangulated_face_count": 41856
+  },
+  "lineage_comparisons": [
+    {
+      "asset_id": "sketchfab_shahed136_chenzoss_af8ac3d",
+      "audit_path": "data/open_assets/staging/geometry_queue_v2/reference_audits/sketchfab_chenzoss_af8ac3d.audit.json",
+      "audit_sha256": "e8f088e201ad87df39ec0d2807e3b08001da95011af663fd6d446d9b992b46c6",
+      "classification": "no_lineage_collision_detected",
+      "compared_model_sha256": "67b9442d8d72fad9ec729a5e71cb1134ba19531547fac9c415900f2ad350108b",
+      "counts_match": false,
+      "exact_model_file_match": false,
+      "fingerprint_matches": {
+        "radial_coarse_sha256": false,
+        "radial_fine_sha256": false,
+        "triangle_edges_coarse_sha256": false,
+        "triangle_edges_fine_sha256": false
+      },
+      "independence_proven": false,
+      "reason": "transform-invariant fingerprints differ"
+    },
+    {
+      "asset_id": "commons_shahed136_stl_idmental",
+      "audit_path": "data/open_assets/staging/geometry_queue_v2/reference_audits/commons_idmental_b604d1f1.audit.json",
+      "audit_sha256": "a20a5f0061a57df9f5204b658556955766b7d1a99f3a26ff8ba0124af98201fc",
+      "classification": "no_lineage_collision_detected",
+      "compared_model_sha256": "10f84a5cac8cc6945d3a02d36b406c32e103bed17aaa18a8ac4901ddc682b4c5",
+      "counts_match": false,
+      "exact_model_file_match": false,
+      "fingerprint_matches": {
+        "radial_coarse_sha256": false,
+        "radial_fine_sha256": false,
+        "triangle_edges_coarse_sha256": false,
+        "triangle_edges_fine_sha256": false
+      },
+      "independence_proven": false,
+      "reason": "transform-invariant fingerprints differ"
+    }
+  ],
+  "model": {
+    "all_external_geometry_dependencies_archive_bound": true,
+    "extension": ".fbx",
+    "external_dependencies": [],
+    "path": "data/open_assets/staging/geometry_queue_v2/sketchfab_shahed136_faintastic_bc87541/extracted/source/Shahed 136.fbx",
+    "sha256": "7222941fa85c4209eab8f0ef5604c4f1c77c4dbb485d0e83d62df120936d4ebb",
+    "size_bytes": 1263260
+  },
+  "resource_limits": {
+    "external_wall_clock_timeout_required": true,
+    "max_model_bytes": 1073741824,
+    "max_objects": 1000,
+    "max_triangles": 4000000,
+    "max_vertices": 2000000,
+    "process_memory_limit_enforced": false
+  },
+  "schema_version": 2,
+  "source_url": "https://sketchfab.com/3d-models/shahed-136-bc8754128c9d48c48baadeff1db8f0c7",
+  "topology": {
+    "boundary_edge_count": 392,
+    "connected_component_count": 61,
+    "degenerate_triangle_count": 60,
+    "largest_component_vertex_fraction": 0.0802472047931311,
+    "nonmanifold_edge_count": 40,
+    "unique_edge_count": 62900,
+    "watertight_triangle_topology": false
+  }
+}

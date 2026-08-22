@@ -1,0 +1,24 @@
+{
+  "alignment_deg": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "asset_id": "sketchfab_shahed136_mg_92a87f5_Cube_001",
+  "blender_version": "4.5.10 LTS",
+  "config_sha256": "136a2b9f391c1da2e67a3f6193021f024cd21c5f6f5aea804396490e3722cbe7",
+  "grid": {
+    "pitch_step": 90.0,
+    "roll_step": 90.0,
+    "yaw_step": 90.0
+  },
+  "manifest_sha256": "1ccc0bcc74d16b179b3ab6f0f54c1d7aef47edfe6a3914f90257eecea2dccb64",
+  "mesh_id": "review_Cube_001",
+  "mesh_lineage": "review_only_isolated_from_original_archive",
+  "model_filename": "Cube_001.glb",
+  "model_sha256": "8bbf3678333061ace433997e744cb9af2f6c9a5aeccc8f07391d0865f724c0ef",
+  "pose_convention": "camera_-Y__euler_XYZ_pitch_roll_yaw__static_alignment_prepose_v1",
+  "render_count": 48,
+  "resolution": 192,
+  "schema_version": 2
+}

@@ -1,0 +1,4 @@
+clip_id,label,reason
+gta042,confuser,Wrong-airframe synthetic control; Shahed-136-only requirement
+gta106,confuser,Wrong-airframe synthetic control; Shahed-136-only requirement
+shahed136_nbc,exclude,Suspect development group previously overlapped by real:vid136 bank memories

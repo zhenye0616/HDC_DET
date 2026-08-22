@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "purpose": "source_manifest_explicit_authorization_upgrade",
+  "artifacts_rebuilt": false,
+  "live_bank_changed": false,
+  "manifests": [
+    {
+      "path": "data/bank_sources/clean_sources.csv",
+      "prior_sha256_recorded_in_preserved_sidecar": "b5e50b44acd3ccd56b31fc6467ac3c3850114a25f63e478dbb72e02898cdcf4c",
+      "authorized_schema_sha256": "ab72e857f53a2692a8d25fa2d71f378e0f31c7bafe23d17e56e1c52fc054b582",
+      "intended_use": "memory_bank_candidate",
+      "bank_inclusion_authorized": true
+    },
+    {
+      "path": "data/bank_sources/train_enriched_sources.csv",
+      "prior_sha256_recorded_in_preserved_sidecar": "e645fe951b73078867790ecd43a894dd5bf722d34732e5e866625cf2ad0c8a02",
+      "authorized_schema_sha256": "41c542e4a20a060a1821511d7cd2beb3b0f3dc601047a7cc9631a6e77aa4dba5",
+      "intended_use": "memory_bank_candidate",
+      "bank_inclusion_authorized": true
+    }
+  ],
+  "note": "Preserved NPZ and sidecar artifacts were not regenerated. Their recorded source-manifest and build-configuration hashes describe the original builds; a new build must use new output paths and will carry the upgraded manifest hashes."
+}

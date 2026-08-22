@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "goal_id": "shahed_family_video_demo_v1",
+  "corpus": "footage/eval_corpus_shahed136_open_v2",
+  "label_overrides": "data/evaluation/shahed_family_labels_v1.csv",
+  "split_note": "Development-only source-separated replay for the several-video demo goal. Every corpus row has been evaluated previously; this is not a pristine generalization or production claim.",
+  "calibration_source_groups": [
+    "alarabiya_dhiqar",
+    "singularity_master",
+    "gta042",
+    "gta106"
+  ],
+  "heldout_source_groups": [
+    "cnn_getty",
+    "cnn_salalah",
+    "mixkit_1706_original",
+    "pexels_4393703_original"
+  ],
+  "diagnostic_source_groups": [
+    "roadside_det",
+    "webphoto2_shahed238_01",
+    "halmstad_airplane_local_undocumented",
+    "halmstad_airplane_youtube_SK678387"
+  ],
+  "min_video_observations": 5,
+  "min_bbox_longest_side": 16,
+  "min_largest_component_fraction": 0.9,
+  "threshold_grid": {
+    "min": 0.3,
+    "max": 0.7,
+    "step": 0.01
+  },
+  "persistence_grid": [
+    {
+      "window_observations": 5,
+      "min_hits": 3
+    },
+    {
+      "window_observations": 7,
+      "min_hits": 4
+    }
+  ],
+  "calibration": {
+    "max_confirmed_negative_clips": 0
+  },
+  "acceptance": {
+    "min_detected_calibration_positive_clips": 2,
+    "min_detected_positive_clips": 1,
+    "min_total_detected_positive_clips": 3,
+    "max_confirmed_negative_clips": 0,
+    "require_any_detected_positive_source_group": [
+      "cnn_getty"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "live",
+      "bank": "data/bank.npz",
+      "query_report": "footage/evaluation_reports/shahed136_open_v2/live_qualified.json",
+      "incumbent": true
+    },
+    {
+      "id": "clean",
+      "bank": "data/bank_shahed136_clean.npz",
+      "query_report": "footage/evaluation_reports/shahed136_open_v2/clean_qualified.json"
+    },
+    {
+      "id": "train_enriched",
+      "bank": "data/bank_shahed136_train_enriched.npz",
+      "query_report": "footage/evaluation_reports/shahed136_open_v2/train_enriched_qualified.json"
+    },
+    {
+      "id": "two_mesh",
+      "bank": "data/open_assets/experiments/multi_chenzoss_faintastic_v1.npz",
+      "query_report": "data/open_assets/experiments/multi_chenzoss_faintastic_v1.open_v2.eval.json"
+    }
+  ],
+  "static_sanity": [
+    {
+      "id": "shahed131_family_clean",
+      "label": "pos",
+      "object_class": "shahed_131_family",
+      "mask": "data/open_assets/staging/negatives/hard_open_v2/derived_sam2_v1/masks/derived_shahed131_alexpl_5view_ql2000.png",
+      "mask_sha256": "397d60ef671f87be37f02d1be2338a60228832e09e29d3d6ee1fe0d7178f6f4f",
+      "gating": false,
+      "notes": "Shahed-family confusion is acceptable under the demo objective."
+    },
+    {
+      "id": "shahed238_family_noseon",
+      "label": "pos",
+      "object_class": "shahed_238_family",
+      "mask": "footage/eval_corpus_shahed136_open_v2/masks/webphoto2_shahed238_01/neg_shahed238_noseon_01_f000000.png",
+      "mask_sha256": "3077548c2647cb52e855a145c6e4462531bb14ca3a65111cad6a9504ccefb096",
+      "gating": false,
+      "notes": "One frozen still; family-tolerance diagnostic only."
+    },
+    {
+      "id": "zala_kub_e_clean",
+      "label": "confuser",
+      "object_class": "zala_kub_e",
+      "mask": "data/open_assets/staging/negatives/hard_open_v2/derived_sam2_v1/masks/commons_zala_kub_e_idex2023.png",
+      "mask_sha256": "7d1995b09f8a32dd4a0c777f48db3760f327642624a8d3dc48464ddf2d5ee65f",
+      "gating": false,
+      "notes": "Close loitering-munition still-image diagnostic."
+    },
+    {
+      "id": "f16_rocaf_bottom_clean",
+      "label": "confuser",
+      "object_class": "f16_fighting_falcon",
+      "mask": "data/open_assets/staging/negatives/fighter_sanity_v1/derived_sam2_v1/masks/commons_rocaf_f16_bottom_20150704.png",
+      "mask_sha256": "8a338c1587ad90d7ed3b739fe66b0110a61e799098c4f5f2df55c00dadefbff5",
+      "gating": true,
+      "notes": "Direct required Shahed-versus-fighter sanity gate from a reviewed CC0 underside photo."
+    }
+  ]
+}

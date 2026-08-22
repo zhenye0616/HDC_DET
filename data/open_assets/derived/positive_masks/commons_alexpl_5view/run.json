@@ -1,0 +1,9 @@
+{
+  "bank_inclusion_authorized": false,
+  "manifest_sha256": "7de476e6e91ad9d9dcd0ffe64c7b62c89cca409c847e2cf589ddaf733644ad62",
+  "purpose": "reviewed_technical_drawing_ablation_bundle",
+  "schema_version": 1,
+  "selected_count": 5,
+  "source_asset_id": "commons_shahed136_5view_alexpl",
+  "source_integrity_verified": true
+}

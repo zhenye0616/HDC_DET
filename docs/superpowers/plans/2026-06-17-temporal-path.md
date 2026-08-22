@@ -38,7 +38,7 @@
 
 Run:
 ```bash
-SRC=/Users/zhenye/Desktop/Projects/HDLEO_AILEO_OD_Fusion_ONE_CLICK/detector_backend/benchmark/hdc.py
+SRC=/path/to/HDLEO_AILEO_OD_Fusion_ONE_CLICK/detector_backend/benchmark/hdc.py
 {
   printf '"""Vendored VSA (Vector Symbolic Architecture) HDC primitives.\n\n'
   printf 'VERBATIM copy of the body below from HLDEO_AILEO_OD_Fusion:\n'

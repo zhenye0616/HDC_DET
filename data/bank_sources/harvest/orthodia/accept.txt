@@ -1,0 +1,4 @@
+# All rejected: redundant with ortho335 planform/side + antenna-stub artifacts
+# orthodia__c00.png
+# orthodia__c01.png
+# orthodia__c02.png

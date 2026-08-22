@@ -1,0 +1,25 @@
+{
+  "vehicle": "Oshkosh JLTV (wheeled) with RWS, side profile in snow",
+  "source_video": "external://DOD_ARMY_01.mp4",
+  "source_note": "1280x720 30fps; shot t=17-23",
+  "segments": [
+    {
+      "window_sec": [
+        17,
+        23
+      ],
+      "seed_sec": 18,
+      "seed_box_1024": [
+        206,
+        210,
+        704,
+        470
+      ],
+      "origin": "jltv"
+    }
+  ],
+  "harvester": "data/bank_sources/harvest_boat/harvest_track.py",
+  "max_long_side": 1024,
+  "qa": "harvest_track area gate + >2x area-jump; then edge-touch + largest-component>=90%",
+  "fps": 6
+}

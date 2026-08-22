@@ -1,0 +1,2 @@
+segmentation_id,asset_id,mask_sha256,review_status,clean_full_planform,diagnostic_role,review_notes,evaluation_inclusion_authorized,bank_inclusion_authorized
+hard_open_negative_sam2_v1__commons_rocaf_f16_bottom_20150704,commons_rocaf_f16_bottom_20150704,8a338c1587ad90d7ed3b739fe66b0110a61e799098c4f5f2df55c00dadefbff5,visual_pass,true,conventional_fighter_sanity_negative,"Complete nose, both wings, tail surfaces, and external silhouette are present; no sky or cloud is joined; mask is a single component and does not touch the image border",false,false

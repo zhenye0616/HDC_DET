@@ -1,0 +1,121 @@
+launch30__f0000.png
+launch30__f0001.png
+launch30__f0002.png
+launch30__f0003.png
+launch30__f0004.png
+launch30__f0005.png
+launch30__f0006.png
+launch30__f0007.png
+launch30__f0008.png
+launch30__f0009.png
+launch30__f0010.png
+launch30__f0011.png
+launch30__f0012.png
+launch30__f0013.png
+launch30__f0014.png
+launch30__f0015.png
+launch30__f0016.png
+launch30__f0017.png
+launch30__f0018.png
+launch30__f0019.png
+launch30__f0020.png
+launch30__f0021.png
+launch30__f0022.png
+launch30__f0023.png
+launch30__f0024.png
+launch30__f0025.png
+launch30__f0026.png
+launch30__f0027.png
+launch30__f0051.png
+launch30__f0052.png
+launch30__f0053.png
+launch30__f0054.png
+launch30__f0055.png
+launch30__f0056.png
+launch30__f0057.png
+launch30__f0058.png
+launch30__f0059.png
+launch30__f0060.png
+launch30__f0061.png
+launch30__f0062.png
+launch30__f0063.png
+launch30__f0064.png
+launch30__f0065.png
+launch30__f0066.png
+launch30__f0067.png
+launch30__f0068.png
+launch30__f0069.png
+launch30__f0070.png
+launch30__f0071.png
+launch30__f0072.png
+launch30__f0073.png
+launch30__f0074.png
+launch30__f0075.png
+launch30__f0076.png
+launch30__f0082.png
+launch30__f0083.png
+launch30__f0085.png
+launch30__f0086.png
+launch30__f0087.png
+launch30__f0088.png
+launch30__f0089.png
+launch30__f0095.png
+launch30__f0096.png
+launch30__f0097.png
+launch30__f0098.png
+launch30__f0099.png
+launch30__f0100.png
+launch30__f0101.png
+launch30__f0102.png
+launch30__f0103.png
+launch30__f0104.png
+launch30__f0105.png
+launch30__f0106.png
+launch30__f0107.png
+launch30__f0108.png
+launch30__f0109.png
+launch30__f0110.png
+launch30__f0111.png
+launch30__f0112.png
+launch30__f0113.png
+launch30__f0114.png
+launch30__f0115.png
+launch30__f0116.png
+launch30__f0117.png
+launch30__f0118.png
+launch30__f0119.png
+launch30__f0120.png
+# launch30__f0028.png  (area 62 vs median 202)
+# launch30__f0077.png  (area 85 vs median 202)
+# launch30__f0078.png  (area 83 vs median 202)
+# launch30__f0079.png  (area 89 vs median 202)
+# launch30__f0080.png  (area 96 vs median 202)
+# launch30__f0081.png  (area 84 vs median 202)
+# launch30__f0084.png  (area 93 vs median 202)
+# launch30__f0090.png  (area 88 vs median 202)
+# launch30__f0091.png  (area 90 vs median 202)
+# launch30__f0092.png  (area 93 vs median 202)
+# launch30__f0093.png  (area 88 vs median 202)
+# launch30__f0094.png  (area 89 vs median 202)
+# launch30__f0121.png  (area 439 vs median 202)
+# launch30__f0122.png  (area 475 vs median 202)
+# launch30__f0123.png  (area 474 vs median 202)
+# launch30__f0124.png  (area 446 vs median 202)
+# launch30__f0125.png  (area 501 vs median 202)
+# launch30__f0126.png  (area 560 vs median 202)
+# launch30__f0127.png  (area 547 vs median 202)
+# launch30__f0128.png  (area 597 vs median 202)
+# launch30__f0129.png  (area 631 vs median 202)
+# launch30__f0130.png  (area 604 vs median 202)
+# launch30__f0131.png  (area 551 vs median 202)
+# launch30__f0132.png  (area 576 vs median 202)
+# launch30__f0133.png  (area 595 vs median 202)
+# launch30__f0134.png  (area 492 vs median 202)
+# launch30__f0135.png  (area 433 vs median 202)
+# launch30__f0136.png  (area 531 vs median 202)
+# launch30__f0137.png  (area 654 vs median 202)
+# launch30__f0138.png  (area 557 vs median 202)
+# launch30__f0139.png  (area 518 vs median 202)
+# launch30__f0140.png  (area 553 vs median 202)
+# launch30__f0141.png  (area 547 vs median 202)
+# launch30__f0142.png  (area 426 vs median 202)

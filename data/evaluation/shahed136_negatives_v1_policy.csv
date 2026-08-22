@@ -1,0 +1,13 @@
+clip_id,include,label,split,negative_kind,object_class,junk_type,review_status,reviewer_id,reviewed_at,reason,suspect
+alarabiya_dhiqar,true,pos,test,,,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Existing held-out Shahed-136 mask track accepted for balanced evaluation,false
+getty_closeup,true,pos,test,,,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Existing held-out Shahed-136 mask track accepted for balanced evaluation,false
+gta042,true,confuser,test,object_confuser,synthetic_non_shahed_uav,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Wrong-airframe synthetic control under Shahed-136-only policy,false
+gta106,true,confuser,test,object_confuser,synthetic_non_shahed_uav,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Wrong-airframe synthetic control under Shahed-136-only policy,false
+neg_eagle_mixkit_1706,true,confuser,test,object_confuser,bird.raptor,,accepted,codex_visual_audit,2026-07-15T00:00:00-07:00,Real eagle track visually checked for target consistency and mask quality,false
+neg_helicopter_pexels_4393703,true,confuser,test,object_confuser,helicopter,,accepted,codex_visual_audit,2026-07-15T00:00:00-07:00,Real helicopter track visually checked for target consistency and mask quality,false
+neg_shahed238_noseon_01,true,confuser,test,object_confuser,non_shahed_uav.shahed_238,,accepted,codex_visual_audit,2026-07-15T00:00:00-07:00,Clean Shahed-238 silhouette is a real other-drone confuser,false
+roadside_det,true,pos,test,,,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Existing held-out Shahed-136 mask track accepted for balanced evaluation,false
+salalah_greysky,true,pos,test,,,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Existing held-out Shahed-136 mask track accepted for balanced evaluation,false
+shahed136_nbc,false,pos,train,,,,rejected,corpus_migration_audit,2026-07-15T00:00:00-07:00,Excluded because source_group vid136 is present in the train-enriched bank,true
+sing_topdown,true,pos,test,,,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Synthetic Shahed-136 positive retained as a diagnostic source,false
+sing_trio,true,pos,test,,,,accepted,corpus_migration_audit,2026-07-15T00:00:00-07:00,Synthetic Shahed-136 positive retained as a diagnostic source,false

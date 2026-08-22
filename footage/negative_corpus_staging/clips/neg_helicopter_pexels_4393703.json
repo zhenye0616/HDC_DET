@@ -1,0 +1,26 @@
+{
+  "video": "footage/sources/confusers/a-helicopter-flying-in-the-sky-4393703.mp4",
+  "clip_id": "neg_helicopter_pexels_4393703",
+  "label": "confuser",
+  "domain": "real",
+  "group": "pexels_4393703_original",
+  "suspect": false,
+  "seed_frame": 0,
+  "seed_box": [
+    70.0,
+    420.0,
+    285.0,
+    570.0
+  ],
+  "fps": 1.0,
+  "max_long_side": 1024,
+  "model": "facebook/sam2.1-hiera-tiny",
+  "device": "mps",
+  "frames_total": 14,
+  "masks_saved": 14,
+  "empty_frames": 0,
+  "area_min": 3933,
+  "area_median": 6374,
+  "area_max": 24469,
+  "elapsed_s": 4.1
+}

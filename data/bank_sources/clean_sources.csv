@@ -1,0 +1,12 @@
+mask_path,memory_id,family,class_id,variant,asset_id,source_group,split,mesh_id,accepted,quality,pose_confidence,parent_id,aug_mode,intended_use,bank_inclusion_authorized,evidence_run_path,evidence_run_sha256,evidence_manifest_path,evidence_manifest_sha256,evidence_record_id,evidence_mask_sha256,evidence_review_status
+harvest/photos/sil/webphoto__k033.png,real_webphoto_k033,real,shahed_136,shahed_136,webphoto_k033,webphoto_batch1,bank,,true,human_curated_clean,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/photos/sil/webphoto__nap21.png,real_webphoto_nap21,real,shahed_136,shahed_136,webphoto_nap21,webphoto_batch1,bank,,true,human_curated_clean,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/photos/sil/webphoto__nap22.png,real_webphoto_nap22,real,shahed_136,shahed_136,webphoto_nap22,webphoto_batch1,bank,,true,human_curated_clean,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/photos/sil/webphoto__q33.png,real_webphoto_q33,real,shahed_136,shahed_136,webphoto_q33,webphoto_batch1,bank,,true,human_curated_clean,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/photos/sil/webphoto__q42.png,real_webphoto_q42,real,shahed_136,shahed_136,webphoto_q42,webphoto_batch1,bank,,true,human_curated_clean,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/photos2/sil/webphoto2__frombelow_01.png,real_webphoto2_frombelow_01,real,shahed_136,shahed_136,webphoto2_frombelow_01,webphoto_batch2,bank,,true,human_curated_clean,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/ortho335/sil/ortho335__c00.png,drawing_ortho335_c00,drawing,shahed_136,shahed_136,ortho335_c00,ortho335_drawing,bank,,true,verified_drawing,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/ortho335/sil/ortho335__c01.png,drawing_ortho335_c01,drawing,shahed_136,shahed_136,ortho335_c01,ortho335_drawing,bank,,true,verified_drawing,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/ortho335/sil/ortho335__c02.png,drawing_ortho335_c02,drawing,shahed_136,shahed_136,ortho335_c02,ortho335_drawing,bank,,true,verified_drawing,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/ortho335/sil/ortho335__c03.png,drawing_ortho335_c03,drawing,shahed_136,shahed_136,ortho335_c03,ortho335_drawing,bank,,true,verified_drawing,estimated,,,memory_bank_candidate,true,,,,,,,
+harvest/ortho335/sil/ortho335__c04.png,drawing_ortho335_c04,drawing,shahed_136,shahed_136,ortho335_c04,ortho335_drawing,bank,,true,verified_drawing,estimated,,,memory_bank_candidate,true,,,,,,,

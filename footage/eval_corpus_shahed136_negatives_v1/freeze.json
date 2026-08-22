@@ -1,0 +1,29 @@
+{
+  "counts": {
+    "clips": 11,
+    "labels": {
+      "confuser": 49,
+      "pos": 54
+    },
+    "negative_kinds": {
+      "not_applicable": 54,
+      "object_confuser": 49
+    },
+    "rows": 103,
+    "source_groups": 10,
+    "source_ids": 11,
+    "splits": {
+      "test": 103
+    }
+  },
+  "created_at": "2026-07-15T22:05:43.389270+00:00",
+  "files": {
+    "manifest.csv": "eb820bd0b729700f8e402272498fb53c8d9e1ba27d167d839cb4bb0d3bd8e250",
+    "selection_policy.json": "534caa90eb2b89e4b0f30b82bf8b193787100f7d52d7e2fc023a01a7256de318",
+    "sources.csv": "a6bcf7e7995bf6808e5cd7b33e0a3c8253521acf4ec31348a7b8df9ec95fa178"
+  },
+  "freeze_id": "shahed136_negatives_v1",
+  "mask_set_sha256": "4810ce61e7157114ee3dc1e5bc6edc0b1437d4116d53a369e9cd2e2ad271b13f",
+  "schema_version": 1,
+  "selection_algorithm": "exact-mask-dedupe+even-source-group-v1"
+}

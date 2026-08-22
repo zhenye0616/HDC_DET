@@ -56,7 +56,7 @@ assumed.
 ## Reused HDC (HLDEO) — vendored verbatim
 
 The source of truth is `detector_backend/benchmark/hdc.py` in
-`/Users/zhenye/Desktop/Projects/HDLEO_AILEO_OD_Fusion_ONE_CLICK`. Its **body is
+`/path/to/HDLEO_AILEO_OD_Fusion_ONE_CLICK`. Its **body is
 copied verbatim** into HDC_Det as `vsa.py` (only a provenance header is
 prepended; the file is renamed solely to avoid colliding with HDC_Det's existing
 RFF engine in `hdc.py`). Used primitives:

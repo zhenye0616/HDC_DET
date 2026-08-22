@@ -1,0 +1,35 @@
+{
+  "video": "footage/clips/real/shahed_136.mp4",
+  "proposals": [
+    {
+      "row": 8,
+      "box": [
+        283,
+        344,
+        297,
+        360
+      ],
+      "confidence": 1.0
+    },
+    {
+      "row": 1,
+      "box": [
+        48,
+        122,
+        125,
+        198
+      ],
+      "confidence": 0.7005
+    },
+    {
+      "row": 2,
+      "box": [
+        0,
+        91,
+        63,
+        155
+      ],
+      "confidence": 0.4882
+    }
+  ]
+}

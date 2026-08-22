@@ -1,0 +1,66 @@
+[
+  {
+    "object_name": "Cube",
+    "polygons": 12,
+    "review_glb": "review_objects/Cube.glb",
+    "vertices": 24,
+    "world_dimensions": [
+      0.02959326282143593,
+      0.02959326282143593,
+      0.02959326282143593
+    ],
+    "world_location": [
+      13.963163375854492,
+      -2.6308491230010986,
+      15.562749862670898
+    ]
+  },
+  {
+    "object_name": "Cube.001",
+    "polygons": 65976,
+    "review_glb": "review_objects/Cube_001.glb",
+    "vertices": 53296,
+    "world_dimensions": [
+      3.3498806953430176,
+      1.6363006830215454,
+      1.4352247714996338
+    ],
+    "world_location": [
+      1.8045927286148071,
+      -4.821791648864746,
+      1.2105519771575928
+    ]
+  },
+  {
+    "object_name": "Cylinder.001",
+    "polygons": 11174,
+    "review_glb": "review_objects/Cylinder_001.glb",
+    "vertices": 6498,
+    "world_dimensions": [
+      0.9487853646278381,
+      2.4720680713653564,
+      4.343122482299805
+    ],
+    "world_location": [
+      0.9520987272262573,
+      -4.824889659881592,
+      1.7859668731689453
+    ]
+  },
+  {
+    "object_name": "Plane.001",
+    "polygons": 6,
+    "review_glb": "review_objects/Plane_001.glb",
+    "vertices": 12,
+    "world_dimensions": [
+      10.303679466247559,
+      8.07480525970459,
+      5.250515937805176
+    ],
+    "world_location": [
+      0.5308767557144165,
+      -3.8223488330841064,
+      0.3535041809082031
+    ]
+  }
+]

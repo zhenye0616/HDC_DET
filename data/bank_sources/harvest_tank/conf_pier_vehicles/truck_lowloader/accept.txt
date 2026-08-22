@@ -1,0 +1,20 @@
+truck_s1__f0012.png
+truck_s1__f0013.png
+truck_s1__f0014.png
+truck_s1__f0022.png
+truck_s1__f0023.png
+truck_s1__f0024.png
+truck_s1__f0025.png
+truck_s1__f0026.png
+truck_s1__f0027.png
+truck_s1__f0028.png
+truck_s1__f0029.png
+truck_s1__f0030.png
+truck_s1__f0031.png
+truck_s1__f0032.png
+truck_s1__f0033.png
+truck_s1__f0034.png
+truck_s1__f0035.png
+# truck_s1__f0015.png  (edge)
+# truck_s1__f0020.png  (edge)
+# truck_s1__f0021.png  (edge)

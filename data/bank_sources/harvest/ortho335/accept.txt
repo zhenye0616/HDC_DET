@@ -1,0 +1,6 @@
+# Accept all 5: planform, rear-planform, side, + 2 edge-on span views (the weak aspect)
+ortho335__c00.png
+ortho335__c01.png
+ortho335__c02.png
+ortho335__c03.png
+ortho335__c04.png
